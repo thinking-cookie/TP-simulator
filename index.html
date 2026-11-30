@@ -1504,7 +1504,7 @@ function gotoCheckpoint(key){
   S.focusKey = target; lastSay = ''; updateGuide();
   renderLog(); renderChecklist(); flash('Practising: '+NAMES[target],'info',1800);
 }
-function retryCheckpoint(){ gotoCheckpoint(null); }
+function retryCheckpoint(){ if (window.tpTrack) window.tpTrack.retry(); gotoCheckpoint(null); }
 function openCpMenu(){
   document.getElementById('ov').hidden = true;
   let html = ORDER.map(k => `<button class="cpi" data-k="${k}"><b>${NAMES[k]}</b><small>${S.done[k] ? 'Passed ✓ · practise it again' : 'Not done yet'}</small></button>`).join('');
@@ -1527,7 +1527,9 @@ function restart(full){ if (full !== false) Sfx.play('door-close-1', {volume:.35
   document.getElementById('ov').hidden = true; renderLog(); renderChecklist(); cv.focus(); lastSay = ''; updateGuide();
   document.getElementById('routeBtn').hidden = !ROUTE; if (full !== false && ROUTE) showBrief(); }
 
-function userRestart(){ restart(); if (window.tpFeedback) window.tpFeedback.countRestart(); }
+function userRestart(){ if (window.tpTrack) window.tpTrack.retry(); restart(); if (window.tpFeedback) window.tpFeedback.countRestart(); }
+// Read-only view of the game for the session tracker.
+window.tpState = () => { const k = nextTask(); return { map: MAPID, course: k ? NAMES[k] : 'After finishing', running: !!S && S.status === 'run' && !paused }; };
 function flash(text, kind='info', dur){ flashes.push({text,kind,t:performance.now(),dur:dur||(kind==='bad'?2200:1800)}); if (flashes.length>3) flashes.shift(); }
 function addDemerit(n, text){
   if (S.status!=='run') return;
@@ -1535,7 +1537,7 @@ function addDemerit(n, text){
   if (S.pts > 18) fail('Over the demerit limit', `You reached ${S.pts} points. The test fails above 18 points.`);
 }
 function fail(title, msg){
-  if (S.status!=='run') return; S.status='fail'; S.car.v = 0;
+  if (S.status!=='run') return; if (window.tpTrack) window.tpTrack.fail(title); S.status='fail'; S.car.v = 0;
   { const m = mid(S.car); S.failAt = {x:m.x, y:m.y, t:S.t, title}; }
   showOv('fail', 'Test failed', `<b>${title}.</b> ${msg}` + mistakeMap());
 }
@@ -3025,6 +3027,82 @@ window.tpFeedback = (() => {
     const tut = $('tut'); if (n >= Number(get(K_NEXT, GAP)) && $('gate').hidden && (!tut || tut.hidden)) open();
   }
   return { countRestart, open };
+})();
+</script>
+<script>
+// Session tracker: counts retries, fails and play time per course in the background,
+// then sends them to the creator's Google Form when the player leaves or hides the tab.
+// Players never see it. One Sheet row per course played, so the Sheet can sum by player or by course.
+window.tpTrack = (() => {
+  const FORM = 'https://docs.google.com/forms/d/e/1FAIpQLSeX5JCKJz8nysczQptAT_mlhZH2z7xA-dbemvRqffus2qCcqA/formResponse';
+  // Field IDs from the form's prefilled link. Nothing is sent until all of them are filled in.
+  const F = {
+    name:    'entry.1771444461',
+    session: 'entry.SESSION_ID',
+    map:     'entry.MAP',
+    course:  'entry.COURSE',
+    retries: 'entry.RETRIES',
+    fails:   'entry.FAILS',
+    reasons: 'entry.FAIL_REASONS',
+    minutes: 'entry.MINUTES'
+  };
+  const READY = Object.values(F).every(v => /^entry\.\d+$/.test(v));
+  const K_BID = 'tp-bid', K_PEND = 'tp-track-pending', FLUSH_EVERY = 180; // seconds of play between safety sends
+  const get = k => { try { return localStorage.getItem(k); } catch(e) { return null; } };
+  const set = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch(e) {} };
+  const rnd = n => Math.random().toString(36).slice(2, 2 + n);
+  let bid = get(K_BID); if (!bid){ bid = rnd(6); set(K_BID, bid); }
+  const session = bid + '-' + rnd(4);
+  let acc = {}, sinceFlush = 0;
+
+  const state = () => (window.tpState ? window.tpState() : { map: '?', course: '?', running: false });
+  function slot(){ const st = state(), k = st.map + '|' + st.course;
+    return acc[k] || (acc[k] = { map: st.map, course: st.course, r: 0, f: 0, why: {}, sec: 0 }); }
+  const save = () => set(K_PEND, Object.keys(acc).length ? JSON.stringify({ session, acc }) : null);
+
+  function rows(sess, a){
+    const name = get('tp-player') || 'Anonymous';
+    return Object.values(a).filter(x => x.r || x.f || x.sec >= 5).map(x => ({
+      [F.name]: name, [F.session]: sess, [F.map]: x.map, [F.course]: x.course,
+      [F.retries]: String(x.r), [F.fails]: String(x.f),
+      [F.reasons]: Object.entries(x.why).map(([t, n]) => n > 1 ? t + ' x' + n : t).join('; '),
+      [F.minutes]: (x.sec / 60).toFixed(1)
+    }));
+  }
+  function post(params){
+    const body = new URLSearchParams(params);
+    try { if (navigator.sendBeacon && navigator.sendBeacon(FORM, body)) return true; } catch(e) {}
+    try { fetch(FORM, { method: 'POST', mode: 'no-cors', body, keepalive: true }); return true; } catch(e) { return false; }
+  }
+  function sendAll(list){ return list.every(post); }
+
+  function flush(){
+    sinceFlush = 0;
+    if (!READY){ if (Object.keys(acc).length) console.info('[tpTrack] not sent, form field IDs missing', rows(session, acc)); return; }
+    const list = rows(session, acc); if (!list.length) return;
+    if (sendAll(list)){ acc = {}; save(); }
+  }
+
+  // Unsent data from a visit that closed before it could send goes out now.
+  if (READY){ try { const p = JSON.parse(get(K_PEND) || 'null');
+    if (p && p.acc && sendAll(rows(p.session, p.acc))) set(K_PEND, null); } catch(e) { set(K_PEND, null); } }
+
+  // Play time: only while the drive is running and the tab is visible.
+  setInterval(() => {
+    if (document.hidden || !state().running) return;
+    slot().sec++; sinceFlush++;
+    if (sinceFlush % 15 === 0) save();
+    if (sinceFlush >= FLUSH_EVERY) flush();
+  }, 1000);
+
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flush(); });
+  addEventListener('pagehide', flush);
+
+  return {
+    retry(){ slot().r++; save(); },
+    fail(reason){ const s = slot(); s.f++; s.why[reason] = (s.why[reason] || 0) + 1; save(); },
+    peek: () => JSON.parse(JSON.stringify(acc)), flush, ready: READY
+  };
 })();
 </script>
 </body></html>
