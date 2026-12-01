@@ -5,6 +5,10 @@
 **Report card on the end screen**
 - Fail, pass and practice-complete screens now show a checklist: each checked item (signalling, blind spots, kerb, slope, stall, lights, STOP line, pedestrians, giving way, parking time) with ✓ or ✕, fault count and points, plus courses done and the points total
 - The mistake map still follows below it
+- On wide screens the fail and pass boxes grow with the stage instead of staying 380px wide
+
+**Fix: car steering by itself**
+- A key let go while the controls popup was open stayed "held", so the car could steer on its own once you started driving
 
 **Penalties match the TP Class 3A assessment checklist**
 - Striking a kerb: +4 → +10

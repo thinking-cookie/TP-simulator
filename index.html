@@ -1792,7 +1792,8 @@ addEventListener('keydown', e => {
   if (e.code==='Equal') zoomMul = Math.min(2.2, zoomMul*1.15);
   if (['KeyW','ArrowUp','KeyS','ArrowDown'].includes(e.code)) hideHelpSoon();
 });
-addEventListener('keyup', e => { if (e.code==='Space' && keys.Space && S.status==='run') Car.handbrake(false); keys[e.code] = false; });
+// Capture phase: runs before the controls popup swallows key-ups, so a key let go while it's open can't stay held.
+addEventListener('keyup', e => { if (e.code==='Space' && keys.Space && S.status==='run') Car.handbrake(false); keys[e.code] = false; }, true);
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; focused = false; });
 addEventListener('focus', () => { focused = true; });
 cv.addEventListener('pointerdown', () => { cv.focus(); focused = true; });
