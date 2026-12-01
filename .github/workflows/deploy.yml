@@ -1,0 +1,84 @@
+# Publishes the live site (main) at the Pages root and every open PR from this repo at /preview/pr-<number>/.
+# Each run rebuilds everything, so a closed PR's preview disappears on the next run.
+# Off until the repo variable PREVIEWS is set to "on" and Pages uses "GitHub Actions" as its source.
+name: Deploy site and previews
+on:
+  push:
+    branches: [main]
+  workflow_run:
+    workflows: [Checks]
+    types: [completed]
+  pull_request_target:
+    types: [closed]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+  pull-requests: write
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  build:
+    if: vars.PREVIEWS == 'on'
+    runs-on: ubuntu-latest
+    steps:
+      # Runs in main's context. PR files are copied with git archive, never run.
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+          path: repo
+      - name: Build site folder
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          mkdir -p site/preview
+          git -C repo archive main | tar -x -C site
+          gh api "repos/$REPO/pulls?state=open&per_page=100" \
+            --jq ".[] | select(.head.repo.full_name == \"$REPO\") | \"\(.number) \(.head.sha)\"" > prs.txt
+          while read -r n sha; do
+            [ -z "$n" ] && continue
+            git -C repo fetch --quiet origin "pull/$n/head"
+            mkdir -p "site/preview/pr-$n"
+            git -C repo archive "$sha" | tar -x -C "site/preview/pr-$n"
+            echo "Preview for PR #$n at $sha"
+          done < prs.txt
+          find site -depth \( -name .github -o -name tests -o -name node_modules -o -name 'package*.json' \) -exec rm -rf {} +
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - uses: actions/upload-artifact@v4
+        with:
+          name: prs
+          path: prs.txt
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: prs
+      - name: Post the preview link on each PR once
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          BASE: ${{ steps.deployment.outputs.page_url }}
+        run: |
+          set -euo pipefail
+          while read -r n sha; do
+            [ -z "$n" ] && continue
+            if gh api "repos/$REPO/issues/$n/comments?per_page=100" --jq '.[].body' | grep -q 'tp-preview-link'; then continue; fi
+            gh api "repos/$REPO/issues/$n/comments" -f body="<!-- tp-preview-link -->
+          Preview: ${BASE}preview/pr-$n/
+          Test mode: ${BASE}preview/pr-$n/?test=1
+          Updates on every push to this PR."
+          done < prs.txt

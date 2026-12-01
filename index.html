@@ -139,6 +139,11 @@ ul.check li .tag{font-size:10.5px;color:var(--accent);font-weight:700;letter-spa
 .fb .row{display:flex;gap:8px}.fb .row .btn{flex:1}
 .fb .btn[disabled]{opacity:.45;cursor:not-allowed}
 .fb .fine{font-size:11.5px;color:var(--muted)}
+.fb .real{display:flex;flex-direction:column;gap:10px;border-top:1px solid var(--line);padding-top:12px}
+.fb .seg{display:flex;gap:6px}
+.fb .seg button{flex:1;background:var(--raise);border:1px solid var(--line);border-radius:6px;padding:8px 0;color:var(--fg);font:600 14px var(--body)}
+.fb .seg button.on{border-color:var(--accent);color:var(--accent)}
+.fb .seg button:focus-visible{outline:2px solid var(--sky);outline-offset:2px}
 .fb .ok h2{color:var(--ok)}
 .fb .star:focus-visible,.fb textarea:focus-visible,.fb .fbx:focus-visible{outline:2px solid var(--sky);outline-offset:2px}
 /* name gate */
@@ -338,11 +343,19 @@ ul.check li .tag{font-size:10.5px;color:var(--accent);font-weight:700;letter-spa
     <div class="scale"><span>Not useful</span><span>Very useful</span></div>
     <label class="lbl" for="fbTxt">Feedback or suggestions (optional)</label>
     <textarea id="fbTxt" maxlength="500" placeholder="e.g. Add the slope course, steering feels too sensitive…"></textarea>
+    <div class="real" id="fbReal" hidden>
+      <span class="lbl" id="fbTookL">Have you taken your TP test?</span>
+      <div class="seg" id="fbTook" role="radiogroup" aria-labelledby="fbTookL"></div>
+      <span class="lbl" id="fbHelpL">Did the trainer help you prepare? (optional)</span>
+      <div class="seg" id="fbHelp" role="radiogroup" aria-labelledby="fbHelpL"></div>
+      <label class="lbl" for="fbDiff" id="fbDiffL" hidden>What did the real test do differently? (optional)</label>
+      <textarea id="fbDiff" maxlength="500" hidden placeholder="e.g. The examiner checked mirrors at the slope, the crank course was tighter…"></textarea>
+    </div>
     <div class="row">
       <button class="btn ghost" type="button" id="fbLater">Not now</button>
       <button class="btn" type="submit" id="fbSend" disabled>Send</button>
     </div>
-    <span class="fine">Sent with your player name. Only your rating and comment are collected.</span>
+    <span class="fine">Sent with your player name. Only your answers here are collected.</span>
   </form>
   <div class="fbox ok" id="fbThanks" hidden>
     <h2>Thanks!</h2>
@@ -352,6 +365,10 @@ ul.check li .tag{font-size:10.5px;color:var(--accent);font-weight:700;letter-spa
 </div>
 <iframe name="gateSink" title="" aria-hidden="true" tabindex="-1" style="display:none"></iframe>
 
+<script>
+// Test mode: ?test=1 turns on the window.__tp hooks used by automated checks. Players never see it.
+window.TP_TEST = (() => { try { return new URLSearchParams(location.search).get('test') === '1'; } catch(e) { return false; } })();
+</script>
 <script>
 // Name gate: saves the player's name to the creator's Google Form, then lets them play. Never blocks play if sending fails.
 (() => {
@@ -395,7 +412,7 @@ ul.check li .tag{font-size:10.5px;color:var(--accent);font-weight:700;letter-spa
   });
   document.getElementById('playerChange').addEventListener('click', open);
 
-  if (saved) showLine(saved); else open();
+  if (saved) showLine(saved); else if (!window.TP_TEST) open();   // test mode: no name box, nothing sent to the Form
 })();
 </script>
 
@@ -2820,23 +2837,52 @@ function updatePanel(){
 
 // ---------- Loop ----------
 function tutOpen(){ const t = document.getElementById('tut'), g = document.getElementById('gate'); return (!!t && !t.hidden) || (!!g && !g.hidden); }   // name box or controls popup open: game waits
+// One game tick. The frame loop calls it; test mode calls it directly with a fixed dt.
+function simStep(dt){
+  S.t += dt;
+  const n = 4; for (let i=0;i<n && S.status==='run';i++) physics(dt/n);
+  if (keys.KeyQ) S.lastCheck.L = S.t; if (keys.KeyE) S.lastCheck.R = S.t;   // holding the key keeps the check fresh
+  if (S.status==='run') rules(dt);
+  if (S.status==='run' && ROAD){ trafficStep(dt); if (S.status==='run') roadRules(dt); }
+  bgUpdate(dt);
+  if (S.status==='run') updateGuide();
+}
 let last = performance.now();
 function frame(now){
   const dt = Math.max(0, Math.min(0.05, (now-last)/1000)); last = now;   // never step time backwards
-  if (S.status==='run' && !paused && focused && !tutOpen()){
-    S.t += dt;
-    const n = 4; for (let i=0;i<n && S.status==='run';i++) physics(dt/n);
-    if (keys.KeyQ) S.lastCheck.L = S.t; if (keys.KeyE) S.lastCheck.R = S.t;   // holding the key keeps the check fresh
-    if (S.status==='run') rules(dt);
-    if (S.status==='run' && ROAD){ trafficStep(dt); if (S.status==='run') roadRules(dt); }
-    bgUpdate(dt);
-    if (S.status==='run') updateGuide();
-  }
+  if (S.status==='run' && !paused && focused && !tutOpen() && !(window.__tp && window.__tp.manual)) simStep(dt);
   const m = mid(S.car), k = Math.min(1, dt*5);
   cam.x += (m.x + Math.cos(S.car.th)*S.car.v*0.5 - cam.x)*k; cam.y += (m.y + Math.sin(S.car.th)*S.car.v*0.5 - cam.y)*k;
   const tr = carUp ? S.car.th + Math.PI/2 : 0; let dr = (tr - camRot) % (2*Math.PI); if (dr > Math.PI) dr -= 2*Math.PI; if (dr < -Math.PI) dr += 2*Math.PI; camRot += dr*Math.min(1, dt*5);
   render(now); updatePanel(); soundUpdate(dt, now);
   requestAnimationFrame(frame);
+}
+// ---------- Test mode (?test=1) ----------
+// window.__tp lets a script drive the car and read the score. step() runs the game in fixed ticks,
+// so checks do not depend on frame rate or window focus. Absent unless the page is opened with ?test=1.
+if (window.TP_TEST){
+  const copy = o => JSON.parse(JSON.stringify(o));
+  window.__tp = {
+    manual: false,   // true: the frame loop stops ticking, only step() moves time
+    version: 1,
+    info: () => copy({map: MAPID, order: ORDER, names: NAMES, approach: APPROACH, targets: TARGETS, manualGearbox: MANUAL, traffic: trafficOn, penalties}),
+    state: () => copy({status: S.status, t: S.t, pts: S.pts, practice: S.practice, done: S.done, log: S.log,
+      car: {x: S.car.x, y: S.car.y, th: S.car.th, v: S.car.v, steer: S.car.steer, gear: S.car.gear},
+      signal: S.signal, hand: S.hand, focus: S.focusKey || null, failAt: S.failAt || null}),
+    press: code => { keys[code] = true; },
+    release: code => { keys[code] = false; },
+    releaseAll: () => { for (const k in keys) keys[k] = false; },
+    step: (seconds, dt) => { dt = dt || 1/60; const n = Math.round(seconds/dt); for (let i=0;i<n && S.status==='run';i++) simStep(dt); return window.__tp.state(); },
+    restart: () => { restart(); return window.__tp.state(); },
+    jumpTo: key => { if (!APPROACH[key]) throw new Error('Unknown course: '+key); jumpTo(key); return window.__tp.state(); },
+    place: (x, y, th) => { Object.assign(S.car, {x, y, th: th ?? S.car.th, v: 0}); return window.__tp.state(); },
+    loadMap: id => { if (!MAPS[id]) throw new Error('Unknown map: '+id); loadMap(id); restart(); return window.__tp.info(); },
+    setPenalties: on => { penalties = !!on; S.practice = !penalties; return penalties; },
+    setTraffic: on => { trafficOn = !!on; setTrafBtn(); if (trafficOn) resetTraffic(); return trafficOn; },
+    setGearbox: m => { MANUAL = m === 'manual'; restart(); return MANUAL ? 'manual' : 'auto'; },
+    demerit: (n, text) => { addDemerit(n, text || 'Test demerit'); return S.pts; },
+  };
+  document.documentElement.dataset.test = '1';
 }
 restart();
 if (ROUTE) showBrief(); else if (!focused) showOv('focus','Ready to drive','Click below to give the circuit keyboard control, then follow the yellow arrow to the crank course.');
@@ -3034,7 +3080,7 @@ requestAnimationFrame(frame);
 
   // First visit: wait for the name box to close, then show the controls.
   let hide = false; try { hide = localStorage.getItem(KEY) === '1'; } catch(e) {}
-  if (!hide){
+  if (!hide && !window.TP_TEST){
     const gate = $('gate');
     if (!gate || gate.hidden) open();
     else { const mo = new MutationObserver(() => { if (gate.hidden){ mo.disconnect(); open(); } }); mo.observe(gate, { attributes:true, attributeFilter:['hidden'] }); }
@@ -3047,12 +3093,29 @@ requestAnimationFrame(frame);
 window.tpFeedback = (() => {
   const FORM = 'https://docs.google.com/forms/d/e/1FAIpQLSeX5JCKJz8nysczQptAT_mlhZH2z7xA-dbemvRqffus2qCcqA/formResponse';
   const F_NAME = 'entry.1771444461', F_RATE = 'entry.1737797565', F_TEXT = 'entry.1885023284';
+  // Realism questions. Fill these from the Form's pre-filled link; the section stays hidden until all three are set.
+  // The answer words must match the Form's options exactly: Not yet / Passed / Failed, and 1 to 5.
+  const F_TOOK = '', F_HELP = '', F_DIFF = '';
+  const REAL_ON = !!(F_TOOK && F_HELP && F_DIFF);
   const K_N = 'tp-restarts', K_NEXT = 'tp-fb-next', K_DONE = 'tp-fb-done', GAP = 3;
   const get = (k, d) => { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch(e) { return d; } };
   const set = (k, v) => { try { localStorage.setItem(k, String(v)); } catch(e) {} };
   const $ = id => document.getElementById(id);
   const fb = $('fb'), form = $('fbForm'), thanks = $('fbThanks'), stars = $('fbStars'), txt = $('fbTxt'), send = $('fbSend');
-  let rating = 0, lastFocus = null;
+  let rating = 0, lastFocus = null, took = '', helped = '';
+  const real = $('fbReal'), diff = $('fbDiff'), diffL = $('fbDiffL');
+  real.hidden = !REAL_ON;
+  function seg(box, opts, pick){
+    for (const o of opts){
+      const b = document.createElement('button');
+      b.type = 'button'; b.textContent = o; b.setAttribute('role','radio'); b.setAttribute('aria-checked','false');
+      b.onclick = () => { [...box.children].forEach(x => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-checked', String(on)); }); pick(o); };
+      box.appendChild(b);
+    }
+  }
+  const clearSeg = box => [...box.children].forEach(x => { x.classList.remove('on'); x.setAttribute('aria-checked','false'); });
+  seg($('fbTook'), ['Not yet', 'Passed', 'Failed'], o => { took = o; const done = o !== 'Not yet'; diff.hidden = diffL.hidden = !done; });
+  seg($('fbHelp'), ['1', '2', '3', '4', '5'], o => { helped = o; });
 
   for (let i = 1; i <= 5; i++){
     const b = document.createElement('button');
@@ -3069,6 +3132,7 @@ window.tpFeedback = (() => {
 
   function open(){
     rating = 0; txt.value = ''; send.disabled = true; send.textContent = 'Send';
+    took = ''; helped = ''; diff.value = ''; diff.hidden = diffL.hidden = true; clearSeg($('fbTook')); clearSeg($('fbHelp'));
     [...stars.children].forEach(s => { s.classList.remove('on'); s.setAttribute('aria-checked','false'); });
     form.hidden = false; thanks.hidden = true; fb.hidden = false;
     lastFocus = document.activeElement; setTimeout(() => stars.children[0].focus(), 30);
@@ -3093,7 +3157,13 @@ window.tpFeedback = (() => {
     send.disabled = true; send.textContent = 'Sending…';
     const name = get('tp-player', '') || 'Anonymous';
     const comment = txt.value.replace(/\s+/g, ' ').trim();
-    await Promise.race([post({ [F_NAME]: name, [F_RATE]: String(rating), [F_TEXT]: comment }), new Promise(r => setTimeout(r, 2500))]);
+    const params = { [F_NAME]: name, [F_RATE]: String(rating), [F_TEXT]: comment };
+    if (REAL_ON){
+      if (took) params[F_TOOK] = took;
+      if (helped) params[F_HELP] = helped;
+      const d = diff.value.replace(/\s+/g, ' ').trim(); if (d && took !== 'Not yet') params[F_DIFF] = d;
+    }
+    await Promise.race([post(params), new Promise(r => setTimeout(r, 2500))]);
     set(K_DONE, '1');
     form.hidden = true; thanks.hidden = false; setTimeout(() => $('fbDone').focus(), 30);
   });
@@ -3101,11 +3171,12 @@ window.tpFeedback = (() => {
 
   // Called on each restart the player chooses (button, Enter, overlay, checkpoint menu).
   function countRestart(){
+    if (window.TP_TEST) return;   // automated checks never trigger the feedback popup
     const n = Number(get(K_N, 0)) + 1; set(K_N, n);
     if (get(K_DONE, '') === '1') return;
     const tut = $('tut'); if (n >= Number(get(K_NEXT, GAP)) && $('gate').hidden && (!tut || tut.hidden)) open();
   }
-  return { countRestart, open };
+  return { countRestart, open, realism: REAL_ON };
 })();
 </script>
 <script>
@@ -3149,6 +3220,7 @@ window.tpTrack = (() => {
     }));
   }
   function post(params){
+    if (window.TP_TEST) return true;   // automated checks never send rows to the Sheet
     const body = new URLSearchParams(params);
     try { if (navigator.sendBeacon && navigator.sendBeacon(FORM, body)) return true; } catch(e) {}
     try { fetch(FORM, { method: 'POST', mode: 'no-cors', body, keepalive: true }); return true; } catch(e) { return false; }
