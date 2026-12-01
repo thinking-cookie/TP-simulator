@@ -2673,9 +2673,9 @@ function renderDriver(now){
   // instrument binnacle with tachometer, speedometer and centre display
   poly([P(2.0,0.1,0.93),P(2.0,0.64,0.93),P(1.8,0.68,1.0),P(1.8,0.06,1.0)], '#1a1b1f');
   const clq = quadAt(1.88, 0.12, 0.62, 0.77, 0.93);
-  let cluBottom = HZ + F*0.5;
+  let cluBottom = HZ + F*0.5, cluTop = null, cluW = 0;
   if (clq.every(p=>p[2])){
-    const [qx,qy,qw,qh] = rectOf(clq); cluBottom = qy + qh;
+    const [qx,qy,qw,qh] = rectOf(clq); cluBottom = qy + qh; cluTop = qy; cluW = qw;
     ctx.fillStyle = '#0b0c0e'; rr(qx, qy, qw, qh, qh*0.35); ctx.fill(); ctx.strokeStyle = '#2c3038'; ctx.lineWidth = 1; ctx.stroke();
     const r = Math.min(qh*0.44, qw*0.19);
     const dial = (dx, dy, val, max, step, lab) => {
@@ -2712,7 +2712,9 @@ function renderDriver(now){
   // steering wheel: 3 spokes, about 2.5 turns lock to lock
   const wc = P(1.6, EYE_Y, 0.66);
   if (wc[2]){
-    const wr = 0.185/wc[3]*F, rot = c.steer/MAXS*Math.PI*2.5, wy = Math.max(wc[1], cluBottom + wr*1.02);
+    // rim frames the cluster (top just above it, opening wider than it) so the wheel stays on screen
+    const wr = Math.max(0.185/wc[3]*F, cluW*0.56), rot = c.steer/MAXS*Math.PI*2.5;
+    const wy = cluTop === null ? Math.min(ch - wr*0.4, Math.max(wc[1], cluBottom + wr*1.02)) : cluTop - wr*0.08 + wr;
     ctx.save(); ctx.translate(wc[0], wy); ctx.rotate(rot); ctx.lineCap = 'round';
     ctx.lineWidth = wr*0.14; ctx.strokeStyle = '#1f2126'; ctx.beginPath(); ctx.arc(0,0,wr,0,7); ctx.stroke();
     ctx.lineWidth = wr*0.04; ctx.strokeStyle = '#3a3e45'; ctx.beginPath(); ctx.arc(0,0,wr*1.03,Math.PI*1.12,Math.PI*1.88); ctx.stroke();
@@ -2722,6 +2724,20 @@ function renderDriver(now){
     ctx.fillStyle = '#3a3e45'; for (const sx of [-1,1]) for (let i=0;i<2;i++){ ctx.beginPath(); ctx.arc(sx*wr*(0.48+i*0.16), wr*0.08, wr*0.045, 0, 7); ctx.fill(); }
     ctx.fillStyle = '#f6c915'; ctx.fillRect(-wr*0.035, -wr*1.08, wr*0.07, wr*0.13);
     ctx.restore(); ctx.lineCap = 'butt';
+    // turns readout above the wheel: past one turn the wheel looks straight again, so say how far it is turned
+    const turns = c.steer/MAXS*1.25, q = Math.round(Math.abs(turns)*4)/4, side = turns < 0 ? 'left' : 'right';
+    const frac = n => ({0:'',0.25:'¼',0.5:'½',0.75:'¾'})[n%1] ?? '', whole = Math.floor(q);
+    const txt = q === 0 ? 'Straight' : Math.abs(c.steer) >= MAXS*0.98 ? `Full lock ${side}` : `${whole ? whole : ''}${frac(q)} turn${q > 1 ? 's' : ''} ${side}`;
+    const fs = Math.max(11, Math.round(wr*0.13)), tw = Math.max(wr*0.9, fs*7.5), ty = wy - wr*1.08 - fs*2.2;   // just above the rim, clear of the stage buttons
+    ctx.fillStyle = 'rgba(11,12,14,.85)'; rr(wc[0]-tw/2, ty-fs*0.9, tw, fs*2.6, fs*0.4); ctx.fill();
+    ctx.font = `700 ${fs}px "Barlow Condensed","Arial Narrow",sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = q === 0 ? '#3fca8b' : '#eceef1'; ctx.fillText(txt, wc[0], ty);
+    // bar: centre = straight, ends = full lock, ticks every half turn
+    const bw = tw*0.82, bx = wc[0]-bw/2, by = ty + fs*0.95, bh = Math.max(3, fs*0.3), k = c.steer/MAXS;
+    ctx.fillStyle = '#2c3038'; ctx.fillRect(bx, by, bw, bh);
+    ctx.fillStyle = Math.abs(k) >= 0.98 ? '#f5a524' : '#62ccff'; ctx.fillRect(wc[0] + Math.min(0, k)*bw/2, by, Math.abs(k)*bw/2, bh);
+    ctx.fillStyle = '#8b929c'; for (let t = -1.25; t <= 1.26; t += 0.5) ctx.fillRect(wc[0] + t/1.25*bw/2 - 0.5, by - 2, 1, bh + 4);
+    ctx.fillStyle = '#eceef1'; ctx.fillRect(wc[0]-1, by - 3, 2, bh + 6);
   }
   drawBeginnerHud(Math.round(Math.max(HZ + 10, ch*0.47)));
   // head-check label

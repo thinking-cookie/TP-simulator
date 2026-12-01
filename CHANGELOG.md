@@ -17,4 +17,8 @@
 **Automatic gearbox creep**
 - Idle creep in D and R now reaches about 5 km/h in about 2 seconds (was about 3.6 km/h over about 4 seconds). The car still rolls back slowly on the slope without the handbrake.
 
+**Steering wheel in the driver's seat view**
+- The wheel was drawn below the edge of the screen. It now sits where a real wheel would, with its rim around the instrument cluster, and turns as you steer.
+- A readout above the wheel says how far it is turned in quarter turns ("Straight", "½ turn left", "Full lock right"), with a bar from left lock to right lock and ticks every half turn. Needed because at 2.5 turns lock to lock, one full turn looks the same as straight.
+
 Not included: the real-road Ubi test map and the steering-wheel support, which stay separate.
