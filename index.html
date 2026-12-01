@@ -199,7 +199,7 @@ ul.check li .tag{font-size:10.5px;color:var(--accent);font-weight:700;letter-spa
       <div style="color:var(--muted)">Follow the yellow arrow. Before turning inside a blue dashed zone, signal (<kbd>Z</kbd>/<kbd>X</kbd>) and check your blind spot (<kbd>Q</kbd>/<kbd>E</kbd>). On the Ubi map, stop at red lights and STOP lines and give way at the zebra.</div>
     </div>
 
-    <div class="stagebtns"><button class="btn ghost" id="tutBtn" title="Show the controls">⌨ Controls</button><button class="btn ghost" id="bgBtn" title="Turn the beginner guide on (G)" aria-pressed="false">🎓 Guide</button><button class="btn ghost" id="trafBtn" title="Other cars and people on or off (T)" aria-pressed="true" hidden>🚗 Traffic</button><button class="btn ghost" id="nightBtn" title="Switch day or night (N)" aria-pressed="false">🌙 Night</button><button class="btn ghost" id="sndBtn" title="Sound on or off (M)" aria-pressed="true">🔊 Sound on</button><button class="btn ghost" id="routeBtn" title="Show the route and task order" hidden>☰ Route</button><button class="btn ghost" id="viewBtn" title="Switch view (C)">👁 Car-up</button><button class="btn ghost" id="cpBtn2" title="Choose a checkpoint to practise">↺ Checkpoints</button></div>
+    <div class="stagebtns"><button class="btn ghost" id="tutBtn" title="Show the controls">⌨ Controls</button><button class="btn ghost" id="bgBtn" title="Turn the beginner guide on (G)" aria-pressed="false">🎓 Guide</button><button class="btn ghost" id="trafBtn" title="Other cars and people on or off (T)" aria-pressed="true" hidden>🚗 Traffic</button><button class="btn ghost" id="penBtn" aria-pressed="true">🎯 Penalties on</button><button class="btn ghost" id="nightBtn" title="Switch day or night (N)" aria-pressed="false">🌙 Night</button><button class="btn ghost" id="sndBtn" title="Sound on or off (M)" aria-pressed="true">🔊 Sound on</button><button class="btn ghost" id="routeBtn" title="Show the route and task order" hidden>☰ Route</button><button class="btn ghost" id="viewBtn" title="Switch view (C)">👁 Car-up</button><button class="btn ghost" id="cpBtn2" title="Choose a checkpoint to practise">↺ Checkpoints</button></div>
 
     <div class="ov" id="cpMenu" hidden>
       <div class="box">
@@ -283,12 +283,15 @@ ul.check li .tag{font-size:10.5px;color:var(--accent);font-weight:700;letter-spa
     <div class="card">
       <span class="lbl">Fault rules</span>
       <div class="keys" style="grid-template-columns:auto 1fr">
-        <b style="color:var(--warn)">+4</b><div>Striking a kerb</div>
+        <b style="color:var(--warn)">+10</b><div>Striking a kerb</div>
         <b style="color:var(--warn)">+4</b><div>Turning without checking blind spot</div>
-        <b style="color:var(--warn)">+4</b><div>Turning without signalling (simulator value)</div>
-        <b style="color:var(--warn)">+6</b><div>Rolling back more than 0.5 m on the slope</div>
+        <b style="color:var(--warn)">+2</b><div>Turning without signalling</div>
+        <b style="color:var(--warn)">+2</b><div>Rolling back on the slope (under 1 m; tolerance 0.5 m)</div>
+        <b style="color:var(--bad)">FAIL</b><div>Rolling back 1 m or more on the slope</div>
         <b style="color:var(--bad)">FAIL</b><div>Mounting a kerb (hitting it above 10 km/h)</div>
+        <b style="color:var(--bad)">FAIL</b><div>Parking over the time limit: parallel 5 min, vertical 3 min (clock starts when you first reverse near the lot)</div>
         <b style="color:var(--bad)">FAIL</b><div>More than 18 points</div>
+        <b style="color:var(--ok)">OFF</b><div>🎯 Penalties off: faults still show in the sheet, but nothing is scored and nothing fails the test. The parking clock doesn't run.</div>
       </div>
       <div class="keys" id="roadRules" style="grid-template-columns:auto 1fr" hidden>
         <b style="color:var(--warn)">+8</b><div>Going on amber when you could stop</div>
@@ -598,7 +601,7 @@ function roadRules(dt){
     for (const a of AIS){
       const p = aiPose(a), co = Math.cos(p.h), si = Math.sin(p.h);
       const corners = [[2.2,0.875],[2.2,-0.875],[-2.2,0.875],[-2.2,-0.875],[0,0.875],[0,-0.875],[2.2,0],[-2.2,0]].map(([lx,ly]) => [p.x+lx*co-ly*si, p.y+lx*si+ly*co]);
-      if (pts.some(q => inAiBox(a, q.x, q.y, 0.02)) || corners.some(q => inPlayer(q[0], q[1], 0))){
+      if ((pts.some(q => inAiBox(a, q.x, q.y, 0.02)) || corners.some(q => inPlayer(q[0], q[1], 0))) && S.t - (S.lastHit ?? -9) > 1.5){ S.lastHit = S.t;
         Car.skid(); Sfx.play('impact-plate-heavy-001', {volume:.6}); fail('Collision with another car', 'Any accident is an immediate failure. Keep a safe gap, check mirrors and blind spots, and give way to traffic that has priority.'); return; }
     }
     for (const p of PEDS) if (inPlayer(p.x, p.y, 0.3)){ fail('Hit a pedestrian', 'You struck a pedestrian. Slow right down near crossings and always give way to people on them.'); return; }
@@ -1370,7 +1373,7 @@ const TIPS = {
 // ---------- Car constants ----------
 const L = 2.6, REAR = 1.03, FRONT = 3.523, HALF = 0.874;   // Honda City: 4553 x 1748 mm, 2600 mm wheelbase
 const MAXS = 0.64, STEER_RATE = 1.9, RETURN = 1.6;
-const ACC = 2.4, VMAX = 11, REV_ACC = 1.6, VREV = 3, CREEP = 1.0, CREEP_A = 0.55;
+const ACC = 2.4, VMAX = 11, REV_ACC = 1.6, VREV = 3, CREEP = 1.5, CREEP_A = 1.0;   // idle creep in D/R: ~5 km/h on flat within ~2 s; still rolls back slowly on the slope (G_SLOPE 1.2)
 const BRAKE = 6.5, HAND = 9, ROLL = 0.3, G_SLOPE = 1.2, MOUNT_V = 10/3.6;
 // Manual gearbox, modelled on a 1.5 L petrol hatch/sedan with a 5-speed manual: ratios, final drive, wheel radius, mass.
 const GEAR_R = {R:-3.36, N:0, '1':3.14, '2':1.87, '3':1.30, '4':0.97, '5':0.78}, FINAL = 4.29, RW = 0.29, MASS = 1150, IE = 0.16;
@@ -1457,6 +1460,7 @@ function buildMini(){
   mini = c;
 }
 // ---------- Night mode: street lamps and a 1 m light grid for the driver's view ----------
+let penalties = true; try { penalties = localStorage.getItem('tp-penalties') !== '0'; } catch(e) {}
 let night = false; try { night = localStorage.getItem('tp-night') === '1'; } catch(e) {}
 let LAMPS = [], LIGHT = null, LW = 0, LH = 0;
 function buildLamps(){
@@ -1483,9 +1487,9 @@ function newState(){
   return {
     car:{x:START[0],y:START[1],th:START[2],v:0,steer:0,gear:MANUAL ? 'N' : 'D',dist:0},
     eng:{on:true, rpm:850, pedal:1, thr:0, eg:1, crank:0, slip:false, hold:false},
-    t:0, pts:0, log:[], status:'run',
+    t:0, pts:0, log:[], status:'run', practice:!penalties,
     done:{crank:false,s:false,slope:false,turn:false,par:false,ver:false},
-    gate:{crank:null,s:null}, park:{par:0,ver:0},
+    gate:{crank:null,s:null}, park:{par:0,ver:0}, parkT:{par:null,ver:null},
     slope:{still:0,valid:false,track:false,ref:0,pen:false,warned:false},
     turn:{inside:false,entryTh:0,usedR:false},
     zones: ZONES.map(()=>({in:false,judged:false})),
@@ -1531,11 +1535,17 @@ function userRestart(){ restart(); if (window.tpFeedback) window.tpFeedback.coun
 function flash(text, kind='info', dur){ flashes.push({text,kind,t:performance.now(),dur:dur||(kind==='bad'?2200:1800)}); if (flashes.length>3) flashes.shift(); }
 function addDemerit(n, text){
   if (S.status!=='run') return;
+  if (!penalties){ const m = mid(S.car); S.log.push({t:S.t,text:text+' (practice)',n:0,x:m.x,y:m.y}); renderLog(); Sfx.play('error-003', {volume:.3}); return; }
   S.pts += n; { const m = mid(S.car); S.log.push({t:S.t,text,n,x:m.x,y:m.y}); } renderLog(); Sfx.play('error-003', {volume:.3});
   if (S.pts > 18) fail('Over the demerit limit', `You reached ${S.pts} points. The test fails above 18 points.`);
 }
 function fail(title, msg){
-  if (S.status!=='run') return; S.status='fail'; S.car.v = 0;
+  if (S.status!=='run') return;
+  if (!penalties){ // practice: show the fault, keep driving; same fault within 3 s is shown once
+    if (S.pfTitle === title && S.t - S.pfT < 3) return; S.pfTitle = title; S.pfT = S.t;
+    const m = mid(S.car); S.log.push({t:S.t,text:title+' (would fail the test)',n:0,x:m.x,y:m.y}); renderLog(); flash(title.toUpperCase()+': WOULD FAIL','bad',2200); return;
+  }
+  S.status='fail'; S.car.v = 0;
   { const m = mid(S.car); S.failAt = {x:m.x, y:m.y, t:S.t, title}; }
   showOv('fail', 'Test failed', `<b>${title}.</b> ${msg}` + mistakeMap());
 }
@@ -1545,6 +1555,7 @@ function complete(key){
   if (!ORDER.every(k=>S.done[k])) flash('Checkpoint saved','info',1400);
   if (ORDER.every(k=>S.done[k]) && S.status==='run'){
     S.status='pass'; Sfx.play('flawless-victory', {volume:.4});
+    if (S.practice) showOv('pass', 'Practice run complete', `All six courses done in ${fmtT(S.t)}. Penalties were off for some or all of this run, so it was not scored. Turn penalties on and restart for a scored run.` + mistakeMap()); else
     showOv('pass','Circuit complete', `All six courses done in ${fmtT(S.t)} with <b>${S.pts} demerit point${S.pts===1?'':'s'}</b>. That is within the 18-point limit. Run it again and aim for zero.` + mistakeMap());
   }
 }
@@ -1773,6 +1784,11 @@ document.getElementById('cpBtn2').onclick = openCpMenu;
 document.getElementById('sndBtn').onclick = () => { toggleMute(); cv.focus(); }; setSoundBtn();
 function setNightBtn(){ const b = document.getElementById('nightBtn'); b.textContent = night ? '☀️' : '🌙'; b.setAttribute('aria-label', night ? 'Switch to day' : 'Switch to night'); b.title = (night ? 'Switch to day' : 'Switch to night') + ' (N)'; b.setAttribute('aria-pressed', String(night)); }
 function toggleNight(){ night = !night; try { localStorage.setItem('tp-night', night ? '1' : '0'); } catch(e) {} setNightBtn(); flash(night ? 'Night driving: headlights on' : 'Day driving', 'info', 1300); }
+function setPenBtn(){ const b = document.getElementById('penBtn'); b.textContent = penalties ? '🎯 Penalties on' : '🎯 Penalties off'; b.title = penalties ? 'Turn penalties off to practise without scoring' : 'Turn penalties on for a scored run'; b.setAttribute('aria-pressed', String(penalties)); }
+function togglePenalties(){ penalties = !penalties; try { localStorage.setItem('tp-penalties', penalties ? '1' : '0'); } catch(e) {}
+  if (!penalties) S.practice = true; setPenBtn(); renderLog();
+  flash(penalties ? (S.practice ? 'Penalties on. Restart (Enter) for a scored run' : 'Penalties on') : 'Penalties off: faults shown, not scored', 'info', 2200); }
+document.getElementById('penBtn').onclick = () => { togglePenalties(); cv.focus(); }; setPenBtn();
 document.getElementById('nightBtn').onclick = () => { toggleNight(); cv.focus(); }; setNightBtn();
 document.getElementById('routeBtn').onclick = () => showBrief();
 document.getElementById('trafBtn').onclick = () => { toggleTraffic(); cv.focus(); }; setTrafBtn();
@@ -1832,9 +1848,9 @@ function physics(dt){
   let hit = false;
   for (const [lx,ly] of LOCAL_PTS){ const p = toWorld(c,lx,ly); if (sample(p.x,p.y) < 2){ hit = true; break; } }
   if (hit){
-    if (Math.abs(v) > MOUNT_V){ c.v = v; Car.skid(); Sfx.play('impact-plate-heavy-001', {volume:.6}); fail('Mounted the kerb', `You hit the kerb at ${Math.round(Math.abs(v)*3.6)} km/h. In this simulator, any kerb contact above 10 km/h counts as mounting.`); return; }
+    if (Math.abs(v) > MOUNT_V){ c.v = v; Car.skid(); Sfx.play('impact-plate-heavy-001', {volume:.6}); fail('Mounted the kerb', `You hit the kerb at ${Math.round(Math.abs(v)*3.6)} km/h. In this simulator, any kerb contact above 10 km/h counts as mounting.`); if (S.status!=='run') return; }
     c.x = px; c.y = py; c.th = pth; v = 0;
-    if (S.t - S.lastContact > 0.8){ Sfx.play('impact-plate-heavy-001', {volume:.45}); addDemerit(4,'Struck kerb'); flash('KERB STRUCK  +4','bad'); }
+    if (S.t - S.lastContact > 0.8){ Sfx.play('impact-plate-heavy-001', {volume:.45}); addDemerit(10,'Struck kerb'); flash('KERB STRUCK  +10','bad'); }
     S.lastContact = S.t;
   }
   c.v = v; c.dist += Math.abs(v)*dt;
@@ -1906,7 +1922,8 @@ function rules(dt){
       const side = c.steer < 0 ? 'L' : 'R';
       if (S.t - S.lastCheck[side] < 6) flash('Blind spot checked ✓','ok',1200);
       else { addDemerit(4, `No ${side==='L'?'left':'right'} blind spot check before turning`); flash('FAILED TO CHECK BLIND SPOT  +4','bad'); }
-      if (S.signal !== side){ addDemerit(4, `No ${side==='L'?'left':'right'} signal before turning`); flash('FAILED TO SIGNAL  +4','bad'); }
+      // TP sheet item 64(a): fail to signal on the circuit = 2
+      if (S.signal !== side){ addDemerit(2, `No ${side==='L'?'left':'right'} signal before turning`); flash('FAILED TO SIGNAL  +2','bad'); }
     }
   });
 
@@ -1922,8 +1939,20 @@ function rules(dt){
 
   // Parking
   const pts = LOCAL_PTS.map(([lx,ly]) => toWorld(c,lx,ly));
+  // TP sheet item 9: parallel over 5 min, vertical over 3 min = immediate fail.
+  // shortcut: the clock starts on first reversing within 8 m of the lot (no course start line in the sim).
+  const PARK_LIMIT = {par:300, ver:180};
   const park = (key, r, angles, tol) => {
     if (S.done[key]) return;
+    const pt = S.parkT, lim = PARK_LIMIT[key];
+    if (pt[key] === null && penalties && c.gear === 'R' && Math.hypot(Math.max(r[0]-m.x, 0, m.x-r[0]-r[2]), Math.max(r[1]-m.y, 0, m.y-r[1]-r[3])) < 8){
+      pt[key] = S.t; flash(`${NAMES[key]}: ${lim/60} minute limit started`, 'info', 2200);
+    }
+    if (pt[key] !== null){
+      const left = lim - (S.t - pt[key]);
+      if (left <= 0){ Sfx.play('error-003', {volume:.4}); fail('Parking took too long', `${NAMES[key]} took more than ${lim/60} minutes. In the TP test that is an immediate fail.`); return; }
+      if (left <= 60 && !pt[key+'Warn']){ pt[key+'Warn'] = true; flash(`${NAMES[key]}: 1 minute left`, 'bad', 2200); }
+    }
     const inside = pts.every(p => p.x>=r[0]-0.05 && p.x<=r[0]+r[2]+0.05 && p.y>=r[1]-0.05 && p.y<=r[1]+r[3]+0.05);
     const aligned = angles.some(a => angDiff(c.th,a) < tol);
     if (inside && aligned && Math.abs(c.v) < 0.03){
@@ -1946,7 +1975,9 @@ function rules(dt){
       }
       if (sl.track){
         if (prog > sl.ref) sl.ref = prog;
-        if (!sl.pen && sl.ref - prog > 0.5){ sl.pen = true; addDemerit(6,'Rolled back on slope (over 0.5 m)'); flash('ROLLED BACK ON SLOPE  +6','bad'); }
+        // TP sheet item 12: under 1 m = 2, 1 m or more = immediate fail (0.5 m start is a simulator tolerance)
+        if (!sl.out && sl.ref - prog >= 1){ sl.out = true; Sfx.play('error-003', {volume:.4}); fail('Rolled back on the slope', 'You rolled back 1 m or more. In the TP test that is an immediate fail.'); return; }
+        if (!sl.pen && sl.ref - prog > 0.5){ sl.pen = true; addDemerit(2,'Rolled back on slope (under 1 m)'); flash('ROLLED BACK ON SLOPE  +2','bad'); }
       }
       if (front.y < CREST_Y+0.5 && !S.done.slope){
         if (sl.valid) complete('slope');
@@ -2176,7 +2207,7 @@ function drawScreenUI(now){
   ctx.fillStyle = isFwd(c.gear) ? '#3fca8b' : c.gear==='N' ? '#aab1ba' : '#f5a524'; ctx.font = '700 34px "Barlow Condensed","Arial Narrow",sans-serif'; ctx.fillText(c.gear, hx+78, hy+40);
   ctx.fillStyle = '#98a1ad'; ctx.font = '600 12px "Barlow Condensed","Arial Narrow",sans-serif'; ctx.fillText(S.hand ? 'HANDBRAKE' : 'GEAR', hx+78, hy+53);
   ctx.fillStyle = S.pts>=12 ? '#ef4a4a' : S.pts>=8 ? '#f5a524' : '#eceef1'; ctx.font = '700 34px "Barlow Condensed","Arial Narrow",sans-serif'; ctx.fillText(String(S.pts), hx+150, hy+40);
-  ctx.fillStyle = '#98a1ad'; ctx.font = '600 12px "Barlow Condensed","Arial Narrow",sans-serif'; ctx.fillText('DEMERITS / 18', hx+150, hy+53);
+  ctx.fillStyle = '#98a1ad'; ctx.font = '600 12px "Barlow Condensed","Arial Narrow",sans-serif'; ctx.fillText(penalties ? 'DEMERITS / 18' : 'PENALTIES OFF', hx+150, hy+53);
   // steering indicator
   const sw = 160, sx0 = hx+246, sy0 = hy+38;
   if (cw > 520){
@@ -2716,7 +2747,8 @@ function renderLog(){
   const pct = Math.min(100, S.pts/20*100); const bar = $('demBar'); bar.style.width = pct+'%';
   bar.style.background = S.pts>18 ? 'var(--bad)' : S.pts>=12 ? 'var(--warn)' : 'var(--ok)';
   const st = $('demStatus');
-  if (S.pts>18){ st.textContent = 'Failed: over 18 points'; st.style.color = 'var(--bad)'; }
+  if (!penalties){ st.textContent = 'Penalties off: faults are shown, not scored'; st.style.color = 'var(--warn)'; }
+  else if (S.pts>18){ st.textContent = 'Failed: over 18 points'; st.style.color = 'var(--bad)'; }
   else if (S.pts>=12){ st.textContent = `Careful: ${18-S.pts} points of margin left`; st.style.color = 'var(--warn)'; }
   else { st.textContent = S.pts ? `On track. ${18-S.pts} points of margin left` : 'On track to pass'; st.style.color = 'var(--ok)'; }
 }
@@ -2816,7 +2848,7 @@ requestAnimationFrame(frame);
       <div class="ro" id="tutRo" aria-live="polite"><span class="rk" id="tutRk">?</span><div><b id="tutRg">Try it</b><div id="tutRd"></div></div></div>
       <div class="kbw"><div class="kbm" id="tutKb"></div><div class="side" id="tutSide"></div></div>
       <div class="lg" id="tutLg"></div>
-      <div class="tip">Every turn on the circuit: <kbd>Z</kbd>/<kbd>X</kbd> signal, then <kbd>Q</kbd>/<kbd>E</kbd> blind spot. Skipping either costs 4 points. The car stays parked while this is open.</div>
+      <div class="tip">Every turn on the circuit: <kbd>Z</kbd>/<kbd>X</kbd> signal, then <kbd>Q</kbd>/<kbd>E</kbd> blind spot. Skipping the signal costs 2 points, the blind spot check 4. The car stays parked while this is open.</div>
     </div>
     <div class="tf">
       <label class="nh" for="tutHide"><input type="checkbox" id="tutHide"> Don't show this again</label>
