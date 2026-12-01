@@ -2,6 +2,10 @@
 
 ## 2026-12-01
 
+**Report card on the end screen**
+- Fail, pass and practice-complete screens now show a checklist: each checked item (signalling, blind spots, kerb, slope, stall, lights, STOP line, pedestrians, giving way, parking time) with ✓ or ✕, fault count and points, plus courses done and the points total
+- The mistake map still follows below it
+
 **Penalties match the TP Class 3A assessment checklist**
 - Striking a kerb: +4 → +10
 - Turning without signalling: +4 → +2 (circuit value)
