@@ -15,6 +15,7 @@ const withQuery = (q) => base + (base.includes('?') ? '&' : '?') + q;
 const shots = resolve('tests/screenshots'); mkdirSync(shots, { recursive: true });
 
 const results = [];
+const formHits = [];   // every request the page tries to send to Google Forms
 const check = async (name, fn) => {
   try { await fn(); results.push({ name, ok: true }); console.log('PASS', name); }
   catch (e) { results.push({ name, ok: false, err: e.message }); console.log('FAIL', name, '-', e.message); }
@@ -27,7 +28,7 @@ async function openPage(browser, url, ctxOpts = {}) {
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   // Never send anything to the Google Form from a check.
-  await page.route(/docs\.google\.com/, r => r.abort());
+  await page.route(/docs\.google\.com/, r => { formHits.push(r.request().url()); return r.abort(); });
   await page.goto(url, { waitUntil: 'load' });
   await page.waitForTimeout(500);
   return { ctx, page, errors };
@@ -67,6 +68,11 @@ for (const map of ['circuit', 'cdc']) {
     for (const [k, focus, status] of out) expect(focus === k && status === 'run', `${k}: focus ${focus}, status ${status}`);
   });
 }
+await check('test mode sends nothing to the Google Form', async () => {
+  await page.evaluate(() => { document.dispatchEvent(new Event('visibilitychange')); dispatchEvent(new Event('pagehide')); });
+  await page.waitForTimeout(300);
+  expect(formHits.length === 0, `${formHits.length} request(s) to the Form`);
+});
 await page.screenshot({ path: resolve(shots, 'desktop.png') });
 await check('no script errors after the drive checks', async () => { expect(errors.length === 0, errors.join(' | ')); });
 await ctx.close();

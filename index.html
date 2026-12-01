@@ -3183,6 +3183,7 @@ window.tpTrack = (() => {
     }));
   }
   function post(params){
+    if (window.TP_TEST) return true;   // automated checks never send rows to the Sheet
     const body = new URLSearchParams(params);
     try { if (navigator.sendBeacon && navigator.sendBeacon(FORM, body)) return true; } catch(e) {}
     try { fetch(FORM, { method: 'POST', mode: 'no-cors', body, keepalive: true }); return true; } catch(e) { return false; }
