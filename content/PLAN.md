@@ -169,7 +169,42 @@ content/
 | 5. Renderer | Remotion `Tip` + `Release` templates, voice pitch step, whisper captions | Tip #1 and Release #1 rendered and posted |
 | 6. Scale | Stitch workflow, OpenVoice backup, Telegram testers, instructor review, 5 posts/week | Steady weekly batch for 4 weeks |
 
-## 12. Open tasks (owner: you)
+## 12. Skills map
+
+Installed skills the pipeline calls at each stage. The pipeline skill (`content-pipeline`) runs them in order. Each stage's output is a file in `content/`.
+
+| Stage | Skill(s) | What it does for us |
+|---|---|---|
+| **Setup (once)** | `brand-profile`, `audience-research`, `content-pillars`, `goals-and-kpis` | Brand file, learner persona, pillars (tips / releases / building-the-sim), KPI targets |
+| | `profile-optimization`, `link-in-bio-and-traffic` | Bio with disclaimer, link to the sim with `?src=tiktok` |
+| **Research** | `viral-reverse-engineering` | Breaks down each reference video → `references.csv` |
+| | `competitor-analysis` | Other SG driving-tip accounts: what they post, gaps we can own |
+| | `tiktok-growth`, `social-seo`, `hashtag-strategy` | What learners search for, keywords to say out loud, 3–5 hashtags |
+| | `content-research-and-sourcing` | Fact-checks stats and penalty claims before scripting |
+| **Plan** | `idea-generation-and-ideation`, `content-calendar`, `batch-content-plan` | Idea backlog → weekly batch of 3 posts |
+| | `trend-jacking` | Fits a trending sound or format to a tip when one fits |
+| **Script** | `educational-content-and-how-to` | One-tip-per-video lesson structure |
+| | `hook-writer` | 3 hook options per video |
+| | `short-form-video-script`, `tiktok-script` | Full cue sheet (what to say, when) |
+| | `scripting-and-storyboarding` | Shot list: sim clip vs hand-cam per beat |
+| | `campaign-and-launch-planning` | Bigger releases only (tease → launch → follow-up) |
+| **Produce** | `reel-export` | Base ffmpeg recipe for 1080x1920 (we add audio and captions to it) |
+| | `motion-effects`, `title-sequence-3d`, `milestone-reveal`, `animated-chart` | Title cards, penalty-number reveals, "1k followers" moments |
+| | `design-and-templates` | Brand kit: colours, fonts, end card from the game |
+| | `captions-and-clipping`, `ai-music-and-sound` | Caption style rules; safe licensed music for release videos |
+| **Publish** | `caption-writer`, `tiktok-video-publishing`, `platform-specs-and-validation` | Post caption, settings, pre-upload checks |
+| | `cross-platform-repurposing`, `instagram-reels-publishing`, `youtube-shorts` | Phase 6: same video adapted to Reels and Shorts |
+| **Engage** | `reply-and-comment-writer`, `community-management` | Reply drafts; testers group later |
+| | `collabs-and-cross-promotion` | Instructor collab outreach |
+| **Learn** | `analytics-and-reporting`, `experimentation-and-ab-testing`, `content-recycling` | Weekly read of TikTok Studio + GoatCounter; one test at a time; repost winners |
+
+**Optional:** `tiktok-photo-mode` for swipeable tip carousels. No footage is needed, so it's a cheap fourth post type.
+
+**Not used:** `heygen`, `synthesia`, `veo-3`, `kling`, `luma`, `runway` (AI-generated video; we use real sim footage). `ai-voiceover` (ElevenLabs; we use your own voice). `suno` (music rights unclear). `descript` and `opus-clip` (for long videos). `thumbnail-design` (YouTube). `ugc-and-influencer` (paid creators; not in budget).
+
+**Gap no skill covers:** combining footage, graphics, captions and your voice into one MP4. We build that as the Remotion templates in Phase 5.
+
+## 13. Open tasks (owner: you)
 
 - [ ] Paste your reference video links into `references.csv`
 - [ ] Find a private instructor (TikTok first) for tip review
