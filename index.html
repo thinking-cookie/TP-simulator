@@ -98,6 +98,10 @@ ul.check li .tag{font-size:10.5px;color:var(--accent);font-weight:700;letter-spa
 .ov h2{margin:0;font-family:var(--display);font-size:34px;line-height:1;text-wrap:balance}
 .ov p,.ov .ovp{margin:0;color:#cdd2d9;line-height:1.45}
 .ov .box{max-height:calc(100% - 8px);overflow:auto;box-sizing:border-box}
+/* end screens grow with the stage so the report card isn't squeezed on wide screens */
+.ov.fail .box,.ov.pass .box{width:100%;max-width:clamp(380px,52vw,680px);padding:clamp(20px,2.4vw,32px) clamp(22px,2.8vw,36px);gap:clamp(10px,1.2vw,16px)}
+.ov.fail h2,.ov.pass h2{font-size:clamp(34px,3.2vw,46px)}
+.ov.fail .rcl,.ov.pass .rcl,.ov.fail .mml,.ov.pass .mml{font-size:clamp(12.5px,1vw,14px)}
 .ov.brief h2{font-size:30px}
 .ov ol.route{margin:10px 0 8px;padding:0;list-style:none;display:flex;flex-direction:column;gap:6px}
 .ov ol.route li{display:grid;grid-template-columns:1fr auto;gap:2px 8px;background:var(--raise);border-radius:6px;padding:7px 10px}
@@ -166,6 +170,12 @@ ul.check li .tag{font-size:10.5px;color:var(--accent);font-weight:700;letter-spa
 .mml .mmx .mmn{background:var(--bad)}
 .mml .mmt{color:var(--muted)} .mml b{color:var(--bad)}
 .mmnone{color:var(--ok)!important;font-weight:700}
+.rc{display:flex;flex-direction:column;gap:6px;margin-top:4px}
+.rcl{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px;font-size:12.5px}
+.rcl li{display:grid;grid-template-columns:18px 1fr auto;gap:8px;align-items:center;padding:3px 0;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+.rcl i{font-style:normal;font-weight:700;color:var(--ok)} .rcl .bad i,.rcl .bad b{color:var(--bad)} .rcl .warn i,.rcl .warn b{color:var(--warn)}
+.rcl b{color:var(--muted);font-weight:700} .rcl small{color:var(--muted)}
+.rcs{font-size:12.5px;color:var(--muted)}
 .lgn{display:inline-grid;place-items:center;min-width:15px;height:15px;border-radius:50%;background:var(--warn);color:#111;font-size:10px;margin-right:2px}
 .player button{background:none;border:0;color:var(--sky);padding:0;font-size:12px;text-decoration:underline}
 </style>
@@ -1551,7 +1561,7 @@ function fail(title, msg){
   }
   S.status='fail'; S.car.v = 0;
   { const m = mid(S.car); S.failAt = {x:m.x, y:m.y, t:S.t, title}; }
-  showOv('fail', 'Test failed', `<b>${title}.</b> ${msg}` + mistakeMap());
+  showOv('fail', 'Test failed', `<b>${title}.</b> ${msg}` + reportCard() + mistakeMap());
 }
 function complete(key){
   if (S.done[key]) return; S.done[key] = true; flash(NAMES[key]+' complete ✓','ok'); renderChecklist(); Sfx.play('success-chime', {volume:.45});
@@ -1559,9 +1569,29 @@ function complete(key){
   if (!ORDER.every(k=>S.done[k])) flash('Checkpoint saved','info',1400);
   if (ORDER.every(k=>S.done[k]) && S.status==='run'){
     S.status='pass'; Sfx.play('flawless-victory', {volume:.4});
-    if (S.practice) showOv('pass', 'Practice run complete', `All six courses done in ${fmtT(S.t)}. Penalties were off for some or all of this run, so it was not scored. Turn penalties on and restart for a scored run.` + mistakeMap()); else
-    showOv('pass','Circuit complete', `All six courses done in ${fmtT(S.t)} with <b>${S.pts} demerit point${S.pts===1?'':'s'}</b>. That is within the 18-point limit. Run it again and aim for zero.` + mistakeMap());
+    if (S.practice) showOv('pass', 'Practice run complete', `All six courses done in ${fmtT(S.t)}. Penalties were off for some or all of this run, so it was not scored. Turn penalties on and restart for a scored run.` + reportCard() + mistakeMap()); else
+    showOv('pass','Circuit complete', `All six courses done in ${fmtT(S.t)} with <b>${S.pts} demerit point${S.pts===1?'':'s'}</b>. That is within the 18-point limit. Run it again and aim for zero.` + reportCard() + mistakeMap());
   }
+}
+// Report card rows: each checked item matches its fault texts (from addDemerit / fail).
+const CARD = [['Signalling',/signal/i],['Blind spot checks',/blind spot/i],['Kerb',/kerb/i],['Slope',/slope/i],['Engine stall',/stall/i],
+  ['Traffic lights',/amber|red light/i],['STOP line',/STOP line/],['Pedestrians',/pedestrian|zebra/i],['Giving way to traffic',/pulled out|collision/i],['Parking time limit',/parking took/i]];
+function reportCard(){
+  const items = S.log.map(l => ({text:l.text, n:l.n, fail:/would fail/.test(l.text)}));
+  if (S.failAt && S.failAt.title !== 'Over the demerit limit') items.push({text:S.failAt.title, n:0, fail:true});
+  const used = new Set();
+  const rows = CARD.map(([name, re]) => {
+    const hit = items.filter(f => re.test(f.text)); hit.forEach(f => used.add(f));
+    const pts = hit.reduce((a,f) => a+f.n, 0), failed = hit.some(f => f.fail);
+    if (!hit.length) return `<li><i>✓</i><span>${name}</span><b>0</b></li>`;
+    return `<li class="${failed?'bad':'warn'}"><i>✕</i><span>${name} <small>${hit.length} fault${hit.length===1?'':'s'}</small></span><b>${failed?'FAIL':'+'+pts}</b></li>`;
+  });
+  const other = items.filter(f => !used.has(f));
+  if (other.length) rows.push(`<li class="${other.some(f=>f.fail)?'bad':'warn'}"><i>✕</i><span>Other <small>${other.map(f=>f.text).join('; ')}</small></span><b>${other.some(f=>f.fail)?'FAIL':'+'+other.reduce((a,f)=>a+f.n,0)}</b></li>`);
+  const done = ORDER.filter(k => S.done[k]).length;
+  return `<div class="rc"><span class="lbl">Report card</span><ol class="rcl">${rows.join('')}</ol>`
+    + `<span class="rcs">Courses done: ${done} of ${ORDER.length}${done<ORDER.length?' ('+ORDER.filter(k=>!S.done[k]).map(k=>NAMES[k]).join(', ')+' not reached)':''}`
+    + (S.practice ? ' · Penalties off, not scored' : ` · Total: <b>${S.pts}</b> of 18 points allowed`) + `</span></div>`;
 }
 function mistakeMap(){
   const list = S.log.filter(l => l.x != null), f = S.failAt;
@@ -1766,7 +1796,8 @@ addEventListener('keydown', e => {
   if (e.code==='Equal') zoomMul = Math.min(2.2, zoomMul*1.15);
   if (['KeyW','ArrowUp','KeyS','ArrowDown'].includes(e.code)) hideHelpSoon();
 });
-addEventListener('keyup', e => { if (e.code==='Space' && keys.Space && S.status==='run') Car.handbrake(false); keys[e.code] = false; });
+// Capture phase: runs before the controls popup swallows key-ups, so a key let go while it's open can't stay held.
+addEventListener('keyup', e => { if (e.code==='Space' && keys.Space && S.status==='run') Car.handbrake(false); keys[e.code] = false; }, true);
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; focused = false; });
 addEventListener('focus', () => { focused = true; });
 cv.addEventListener('pointerdown', () => { cv.focus(); focused = true; });
