@@ -40,6 +40,7 @@ A browser-based trainer that lets learners **drive** the circuit, not just watch
 - **Other road users** — three cars on keep-left loops (they signal, queue and stop at red lights) and pedestrians at the zebra. Press `T` to turn them off
 - **Test areas marked** — each course is tinted with a numbered name plate, signposts at each entrance, and your target bay and lot highlighted
 - **Mistake map** — at the end or on a fail, a map shows a numbered marker where each fault happened
+- **Penalties on/off** — practise without scoring, then switch penalties back on for a scored run
 - **Beginner guide** (off by default, press `G`) — tells you when to get ready to turn, signal and check, when to brake for a line, and when you are too close, plus parking-sensor beeps when reversing
 - **Over-the-shoulder checks** — tap `Q`/`E` for a quick glance, hold to look out of the rear side window
 - **3D kerbs** in the driver's seat and mirrors, traced from the same map used for kerb hits
@@ -57,12 +58,16 @@ A browser-based trainer that lets learners **drive** the circuit, not just watch
 
 | Fault | Points |
 |---|---|
-| Striking a kerb | +4 |
+| Striking a kerb | +10 |
 | Turning without checking blind spot | +4 |
-| Turning without signalling | +4 |
-| Rolling back more than 0.5 m on the slope | +6 |
+| Turning without signalling | +2 |
+| Rolling back on the slope, under 1 m (simulator starts counting at 0.5 m) | +2 |
+| Rolling back 1 m or more on the slope | Immediate fail |
 | Mounting a kerb (above 10 km/h) | Immediate fail |
+| Parking over time: parallel more than 5 min, vertical more than 3 min (clock starts when you first reverse near the lot) | Immediate fail |
 | More than 18 points | Fail |
+
+Course values follow the TP Class 3A driving test assessment checklist. Press **🎯 Penalties** to switch scoring off for practice: faults still show, but nothing is scored and nothing fails the run.
 
 On the CDC map, road rules add:
 
@@ -85,6 +90,7 @@ This is a simplified practice tool. Real TP test marking covers more items.
 - **Single HTML file.** No backend, no accounts. Zero friction for a learner who just wants to practise tonight.
 - **Scoring over realism.** The physics are simple on purpose. The value is in building the right habits — signal, check, turn — not in a driving simulator.
 - **Checkpoint retry.** Learners can replay one weak course without restarting the whole circuit.
+- **Practice before scoring.** Penalties can be switched off, so a learner can get the feel of a course first. A run with penalties off never shows a pass.
 - **Automatic and manual.** Covers both Class 3A (auto) and Class 3 (manual) learners.
 - **Beginner help is opt-in.** The guide and parking beeps are off by default, so learners practise the way the test runs and switch help on only when they need it.
 - **Show where, not just what.** The mistake map ties each fault to a spot on the circuit, so learners know which corner to practise next.
