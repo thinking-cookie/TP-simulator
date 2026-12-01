@@ -139,6 +139,11 @@ ul.check li .tag{font-size:10.5px;color:var(--accent);font-weight:700;letter-spa
 .fb .row{display:flex;gap:8px}.fb .row .btn{flex:1}
 .fb .btn[disabled]{opacity:.45;cursor:not-allowed}
 .fb .fine{font-size:11.5px;color:var(--muted)}
+.fb .real{display:flex;flex-direction:column;gap:10px;border-top:1px solid var(--line);padding-top:12px}
+.fb .seg{display:flex;gap:6px}
+.fb .seg button{flex:1;background:var(--raise);border:1px solid var(--line);border-radius:6px;padding:8px 0;color:var(--fg);font:600 14px var(--body)}
+.fb .seg button.on{border-color:var(--accent);color:var(--accent)}
+.fb .seg button:focus-visible{outline:2px solid var(--sky);outline-offset:2px}
 .fb .ok h2{color:var(--ok)}
 .fb .star:focus-visible,.fb textarea:focus-visible,.fb .fbx:focus-visible{outline:2px solid var(--sky);outline-offset:2px}
 /* name gate */
@@ -338,11 +343,19 @@ ul.check li .tag{font-size:10.5px;color:var(--accent);font-weight:700;letter-spa
     <div class="scale"><span>Not useful</span><span>Very useful</span></div>
     <label class="lbl" for="fbTxt">Feedback or suggestions (optional)</label>
     <textarea id="fbTxt" maxlength="500" placeholder="e.g. Add the slope course, steering feels too sensitive…"></textarea>
+    <div class="real" id="fbReal" hidden>
+      <span class="lbl" id="fbTookL">Have you taken your TP test?</span>
+      <div class="seg" id="fbTook" role="radiogroup" aria-labelledby="fbTookL"></div>
+      <span class="lbl" id="fbHelpL">Did the trainer help you prepare? (optional)</span>
+      <div class="seg" id="fbHelp" role="radiogroup" aria-labelledby="fbHelpL"></div>
+      <label class="lbl" for="fbDiff" id="fbDiffL" hidden>What did the real test do differently? (optional)</label>
+      <textarea id="fbDiff" maxlength="500" hidden placeholder="e.g. The examiner checked mirrors at the slope, the crank course was tighter…"></textarea>
+    </div>
     <div class="row">
       <button class="btn ghost" type="button" id="fbLater">Not now</button>
       <button class="btn" type="submit" id="fbSend" disabled>Send</button>
     </div>
-    <span class="fine">Sent with your player name. Only your rating and comment are collected.</span>
+    <span class="fine">Sent with your player name. Only your answers here are collected.</span>
   </form>
   <div class="fbox ok" id="fbThanks" hidden>
     <h2>Thanks!</h2>
@@ -3080,12 +3093,29 @@ requestAnimationFrame(frame);
 window.tpFeedback = (() => {
   const FORM = 'https://docs.google.com/forms/d/e/1FAIpQLSeX5JCKJz8nysczQptAT_mlhZH2z7xA-dbemvRqffus2qCcqA/formResponse';
   const F_NAME = 'entry.1771444461', F_RATE = 'entry.1737797565', F_TEXT = 'entry.1885023284';
+  // Realism questions. Fill these from the Form's pre-filled link; the section stays hidden until all three are set.
+  // The answer words must match the Form's options exactly: Not yet / Passed / Failed, and 1 to 5.
+  const F_TOOK = '', F_HELP = '', F_DIFF = '';
+  const REAL_ON = !!(F_TOOK && F_HELP && F_DIFF);
   const K_N = 'tp-restarts', K_NEXT = 'tp-fb-next', K_DONE = 'tp-fb-done', GAP = 3;
   const get = (k, d) => { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch(e) { return d; } };
   const set = (k, v) => { try { localStorage.setItem(k, String(v)); } catch(e) {} };
   const $ = id => document.getElementById(id);
   const fb = $('fb'), form = $('fbForm'), thanks = $('fbThanks'), stars = $('fbStars'), txt = $('fbTxt'), send = $('fbSend');
-  let rating = 0, lastFocus = null;
+  let rating = 0, lastFocus = null, took = '', helped = '';
+  const real = $('fbReal'), diff = $('fbDiff'), diffL = $('fbDiffL');
+  real.hidden = !REAL_ON;
+  function seg(box, opts, pick){
+    for (const o of opts){
+      const b = document.createElement('button');
+      b.type = 'button'; b.textContent = o; b.setAttribute('role','radio'); b.setAttribute('aria-checked','false');
+      b.onclick = () => { [...box.children].forEach(x => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-checked', String(on)); }); pick(o); };
+      box.appendChild(b);
+    }
+  }
+  const clearSeg = box => [...box.children].forEach(x => { x.classList.remove('on'); x.setAttribute('aria-checked','false'); });
+  seg($('fbTook'), ['Not yet', 'Passed', 'Failed'], o => { took = o; const done = o !== 'Not yet'; diff.hidden = diffL.hidden = !done; });
+  seg($('fbHelp'), ['1', '2', '3', '4', '5'], o => { helped = o; });
 
   for (let i = 1; i <= 5; i++){
     const b = document.createElement('button');
@@ -3102,6 +3132,7 @@ window.tpFeedback = (() => {
 
   function open(){
     rating = 0; txt.value = ''; send.disabled = true; send.textContent = 'Send';
+    took = ''; helped = ''; diff.value = ''; diff.hidden = diffL.hidden = true; clearSeg($('fbTook')); clearSeg($('fbHelp'));
     [...stars.children].forEach(s => { s.classList.remove('on'); s.setAttribute('aria-checked','false'); });
     form.hidden = false; thanks.hidden = true; fb.hidden = false;
     lastFocus = document.activeElement; setTimeout(() => stars.children[0].focus(), 30);
@@ -3126,7 +3157,13 @@ window.tpFeedback = (() => {
     send.disabled = true; send.textContent = 'Sending…';
     const name = get('tp-player', '') || 'Anonymous';
     const comment = txt.value.replace(/\s+/g, ' ').trim();
-    await Promise.race([post({ [F_NAME]: name, [F_RATE]: String(rating), [F_TEXT]: comment }), new Promise(r => setTimeout(r, 2500))]);
+    const params = { [F_NAME]: name, [F_RATE]: String(rating), [F_TEXT]: comment };
+    if (REAL_ON){
+      if (took) params[F_TOOK] = took;
+      if (helped) params[F_HELP] = helped;
+      const d = diff.value.replace(/\s+/g, ' ').trim(); if (d && took !== 'Not yet') params[F_DIFF] = d;
+    }
+    await Promise.race([post(params), new Promise(r => setTimeout(r, 2500))]);
     set(K_DONE, '1');
     form.hidden = true; thanks.hidden = false; setTimeout(() => $('fbDone').focus(), 30);
   });
@@ -3139,7 +3176,7 @@ window.tpFeedback = (() => {
     if (get(K_DONE, '') === '1') return;
     const tut = $('tut'); if (n >= Number(get(K_NEXT, GAP)) && $('gate').hidden && (!tut || tut.hidden)) open();
   }
-  return { countRestart, open };
+  return { countRestart, open, realism: REAL_ON };
 })();
 </script>
 <script>

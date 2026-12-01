@@ -68,6 +68,20 @@ for (const map of ['circuit', 'cdc']) {
     for (const [k, focus, status] of out) expect(focus === k && status === 'run', `${k}: focus ${focus}, status ${status}`);
   });
 }
+await check('feedback popup opens and Send needs a rating', async () => {
+  const r = await page.evaluate(() => {
+    window.tpFeedback.open();
+    const send = document.getElementById('fbSend'), before = send.disabled;
+    document.querySelector('#fbStars .star').click();
+    const out = { shown: !document.getElementById('fb').hidden, before, after: send.disabled,
+      realOn: window.tpFeedback.realism, realShown: !document.getElementById('fbReal').hidden };
+    document.getElementById('fbLater').click();
+    return out;
+  });
+  expect(r.shown, 'popup did not open');
+  expect(r.before && !r.after, `Send disabled before rating: ${r.before}, after: ${r.after}`);
+  expect(r.realShown === r.realOn, `realism questions shown: ${r.realShown}, switched on: ${r.realOn}`);
+});
 await check('test mode sends nothing to the Google Form', async () => {
   await page.evaluate(() => { document.dispatchEvent(new Event('visibilitychange')); dispatchEvent(new Event('pagehide')); });
   await page.waitForTimeout(300);
