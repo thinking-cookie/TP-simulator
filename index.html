@@ -343,6 +343,10 @@ ul.check li .tag{font-size:10.5px;color:var(--accent);font-weight:700;letter-spa
 <iframe name="gateSink" title="" aria-hidden="true" tabindex="-1" style="display:none"></iframe>
 
 <script>
+// Test mode: ?test=1 turns on the window.__tp hooks used by automated checks. Players never see it.
+window.TP_TEST = (() => { try { return new URLSearchParams(location.search).get('test') === '1'; } catch(e) { return false; } })();
+</script>
+<script>
 // Name gate: saves the player's name to the creator's Google Form, then lets them play. Never blocks play if sending fails.
 (() => {
   const FORM = 'https://docs.google.com/forms/d/e/1FAIpQLSeX5JCKJz8nysczQptAT_mlhZH2z7xA-dbemvRqffus2qCcqA/formResponse';
@@ -385,7 +389,7 @@ ul.check li .tag{font-size:10.5px;color:var(--accent);font-weight:700;letter-spa
   });
   document.getElementById('playerChange').addEventListener('click', open);
 
-  if (saved) showLine(saved); else open();
+  if (saved) showLine(saved); else if (!window.TP_TEST) open();   // test mode: no name box, nothing sent to the Form
 })();
 </script>
 
@@ -2787,23 +2791,52 @@ function updatePanel(){
 
 // ---------- Loop ----------
 function tutOpen(){ const t = document.getElementById('tut'), g = document.getElementById('gate'); return (!!t && !t.hidden) || (!!g && !g.hidden); }   // name box or controls popup open: game waits
+// One game tick. The frame loop calls it; test mode calls it directly with a fixed dt.
+function simStep(dt){
+  S.t += dt;
+  const n = 4; for (let i=0;i<n && S.status==='run';i++) physics(dt/n);
+  if (keys.KeyQ) S.lastCheck.L = S.t; if (keys.KeyE) S.lastCheck.R = S.t;   // holding the key keeps the check fresh
+  if (S.status==='run') rules(dt);
+  if (S.status==='run' && ROAD){ trafficStep(dt); if (S.status==='run') roadRules(dt); }
+  bgUpdate(dt);
+  if (S.status==='run') updateGuide();
+}
 let last = performance.now();
 function frame(now){
   const dt = Math.max(0, Math.min(0.05, (now-last)/1000)); last = now;   // never step time backwards
-  if (S.status==='run' && !paused && focused && !tutOpen()){
-    S.t += dt;
-    const n = 4; for (let i=0;i<n && S.status==='run';i++) physics(dt/n);
-    if (keys.KeyQ) S.lastCheck.L = S.t; if (keys.KeyE) S.lastCheck.R = S.t;   // holding the key keeps the check fresh
-    if (S.status==='run') rules(dt);
-    if (S.status==='run' && ROAD){ trafficStep(dt); if (S.status==='run') roadRules(dt); }
-    bgUpdate(dt);
-    if (S.status==='run') updateGuide();
-  }
+  if (S.status==='run' && !paused && focused && !tutOpen() && !(window.__tp && window.__tp.manual)) simStep(dt);
   const m = mid(S.car), k = Math.min(1, dt*5);
   cam.x += (m.x + Math.cos(S.car.th)*S.car.v*0.5 - cam.x)*k; cam.y += (m.y + Math.sin(S.car.th)*S.car.v*0.5 - cam.y)*k;
   const tr = carUp ? S.car.th + Math.PI/2 : 0; let dr = (tr - camRot) % (2*Math.PI); if (dr > Math.PI) dr -= 2*Math.PI; if (dr < -Math.PI) dr += 2*Math.PI; camRot += dr*Math.min(1, dt*5);
   render(now); updatePanel(); soundUpdate(dt, now);
   requestAnimationFrame(frame);
+}
+// ---------- Test mode (?test=1) ----------
+// window.__tp lets a script drive the car and read the score. step() runs the game in fixed ticks,
+// so checks do not depend on frame rate or window focus. Absent unless the page is opened with ?test=1.
+if (window.TP_TEST){
+  const copy = o => JSON.parse(JSON.stringify(o));
+  window.__tp = {
+    manual: false,   // true: the frame loop stops ticking, only step() moves time
+    version: 1,
+    info: () => copy({map: MAPID, order: ORDER, names: NAMES, approach: APPROACH, targets: TARGETS, manualGearbox: MANUAL, traffic: trafficOn, penalties}),
+    state: () => copy({status: S.status, t: S.t, pts: S.pts, practice: S.practice, done: S.done, log: S.log,
+      car: {x: S.car.x, y: S.car.y, th: S.car.th, v: S.car.v, steer: S.car.steer, gear: S.car.gear},
+      signal: S.signal, hand: S.hand, focus: S.focusKey || null, failAt: S.failAt || null}),
+    press: code => { keys[code] = true; },
+    release: code => { keys[code] = false; },
+    releaseAll: () => { for (const k in keys) keys[k] = false; },
+    step: (seconds, dt) => { dt = dt || 1/60; const n = Math.round(seconds/dt); for (let i=0;i<n && S.status==='run';i++) simStep(dt); return window.__tp.state(); },
+    restart: () => { restart(); return window.__tp.state(); },
+    jumpTo: key => { if (!APPROACH[key]) throw new Error('Unknown course: '+key); jumpTo(key); return window.__tp.state(); },
+    place: (x, y, th) => { Object.assign(S.car, {x, y, th: th ?? S.car.th, v: 0}); return window.__tp.state(); },
+    loadMap: id => { if (!MAPS[id]) throw new Error('Unknown map: '+id); loadMap(id); restart(); return window.__tp.info(); },
+    setPenalties: on => { penalties = !!on; S.practice = !penalties; return penalties; },
+    setTraffic: on => { trafficOn = !!on; setTrafBtn(); if (trafficOn) resetTraffic(); return trafficOn; },
+    setGearbox: m => { MANUAL = m === 'manual'; restart(); return MANUAL ? 'manual' : 'auto'; },
+    demerit: (n, text) => { addDemerit(n, text || 'Test demerit'); return S.pts; },
+  };
+  document.documentElement.dataset.test = '1';
 }
 restart();
 if (ROUTE) showBrief(); else if (!focused) showOv('focus','Ready to drive','Click below to give the circuit keyboard control, then follow the yellow arrow to the crank course.');
@@ -3001,7 +3034,7 @@ requestAnimationFrame(frame);
 
   // First visit: wait for the name box to close, then show the controls.
   let hide = false; try { hide = localStorage.getItem(KEY) === '1'; } catch(e) {}
-  if (!hide){
+  if (!hide && !window.TP_TEST){
     const gate = $('gate');
     if (!gate || gate.hidden) open();
     else { const mo = new MutationObserver(() => { if (gate.hidden){ mo.disconnect(); open(); } }); mo.observe(gate, { attributes:true, attributeFilter:['hidden'] }); }
@@ -3068,6 +3101,7 @@ window.tpFeedback = (() => {
 
   // Called on each restart the player chooses (button, Enter, overlay, checkpoint menu).
   function countRestart(){
+    if (window.TP_TEST) return;   // automated checks never trigger the feedback popup
     const n = Number(get(K_N, 0)) + 1; set(K_N, n);
     if (get(K_DONE, '') === '1') return;
     const tut = $('tut'); if (n >= Number(get(K_NEXT, GAP)) && $('gate').hidden && (!tut || tut.hidden)) open();
