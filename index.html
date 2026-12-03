@@ -346,9 +346,9 @@ ul.check li .tag{font-size:10.5px;color:var(--accent);font-weight:700;letter-spa
     <div class="real" id="fbReal" hidden>
       <span class="lbl" id="fbTookL">Have you taken your TP test?</span>
       <div class="seg" id="fbTook" role="radiogroup" aria-labelledby="fbTookL"></div>
-      <span class="lbl" id="fbHelpL">Did the trainer help you prepare? (optional)</span>
+      <span class="lbl" id="fbHelpL">Did the trainer help you prepare?</span>
       <div class="seg" id="fbHelp" role="radiogroup" aria-labelledby="fbHelpL"></div>
-      <label class="lbl" for="fbDiff" id="fbDiffL" hidden>What did the real test do differently? (optional)</label>
+      <label class="lbl" for="fbDiff" id="fbDiffL" hidden>What did the real test do differently?</label>
       <textarea id="fbDiff" maxlength="500" hidden placeholder="e.g. The examiner checked mirrors at the slope, the crank course was tighter…"></textarea>
     </div>
     <div class="row">
@@ -356,6 +356,7 @@ ul.check li .tag{font-size:10.5px;color:var(--accent);font-weight:700;letter-spa
       <button class="btn" type="submit" id="fbSend" disabled>Send</button>
     </div>
     <span class="fine">Sent with your player name. Only your answers here are collected.</span>
+    <span class="fine" id="fbNeed" hidden>Answer every question except feedback to send.</span>
   </form>
   <div class="fbox ok" id="fbThanks" hidden>
     <h2>Thanks!</h2>
@@ -3105,6 +3106,11 @@ window.tpFeedback = (() => {
   let rating = 0, lastFocus = null, took = '', helped = '';
   const real = $('fbReal'), diff = $('fbDiff'), diffL = $('fbDiffL');
   real.hidden = !REAL_ON;
+  // Rating is always required. With the realism questions on, all three are too (the last one only after Passed or Failed).
+  const ready = () => !!rating && (!REAL_ON || (!!took && !!helped && (took === 'Not yet' || !!diff.value.trim())));
+  const need = $('fbNeed');
+  function refresh(){ const ok = ready(); send.disabled = !ok; if (need) need.hidden = ok || !REAL_ON; }
+  diff.addEventListener('input', refresh);
   function seg(box, opts, pick){
     for (const o of opts){
       const b = document.createElement('button');
@@ -3114,14 +3120,14 @@ window.tpFeedback = (() => {
     }
   }
   const clearSeg = box => [...box.children].forEach(x => { x.classList.remove('on'); x.setAttribute('aria-checked','false'); });
-  seg($('fbTook'), ['Not yet', 'Passed', 'Failed'], o => { took = o; const done = o !== 'Not yet'; diff.hidden = diffL.hidden = !done; });
-  seg($('fbHelp'), ['1', '2', '3', '4', '5'], o => { helped = o; });
+  seg($('fbTook'), ['Not yet', 'Passed', 'Failed'], o => { took = o; const done = o !== 'Not yet'; diff.hidden = diffL.hidden = !done; refresh(); });
+  seg($('fbHelp'), ['1', '2', '3', '4', '5'], o => { helped = o; refresh(); });
 
   for (let i = 1; i <= 5; i++){
     const b = document.createElement('button');
     b.type = 'button'; b.className = 'star'; b.setAttribute('role','radio'); b.setAttribute('aria-checked','false');
     b.setAttribute('aria-label', i + ' of 5'); b.innerHTML = '★<small>' + i + '</small>';
-    b.onclick = () => { rating = i; [...stars.children].forEach((s, j) => { s.classList.toggle('on', j < i); s.setAttribute('aria-checked', String(j === i - 1)); }); send.disabled = false; };
+    b.onclick = () => { rating = i; [...stars.children].forEach((s, j) => { s.classList.toggle('on', j < i); s.setAttribute('aria-checked', String(j === i - 1)); }); refresh(); };
     stars.appendChild(b);
   }
   // Keep keys typed here away from the driving controls.
@@ -3132,7 +3138,7 @@ window.tpFeedback = (() => {
 
   function open(){
     rating = 0; txt.value = ''; send.disabled = true; send.textContent = 'Send';
-    took = ''; helped = ''; diff.value = ''; diff.hidden = diffL.hidden = true; clearSeg($('fbTook')); clearSeg($('fbHelp'));
+    took = ''; helped = ''; diff.value = ''; diff.hidden = diffL.hidden = true; clearSeg($('fbTook')); clearSeg($('fbHelp')); if (need) need.hidden = !REAL_ON;
     [...stars.children].forEach(s => { s.classList.remove('on'); s.setAttribute('aria-checked','false'); });
     form.hidden = false; thanks.hidden = true; fb.hidden = false;
     lastFocus = document.activeElement; setTimeout(() => stars.children[0].focus(), 30);
@@ -3153,7 +3159,7 @@ window.tpFeedback = (() => {
 
   form.addEventListener('submit', async e => {
     e.preventDefault();
-    if (!rating) return;
+    if (!ready()) return;
     send.disabled = true; send.textContent = 'Sending…';
     const name = get('tp-player', '') || 'Anonymous';
     const comment = txt.value.replace(/\s+/g, ' ').trim();

@@ -68,19 +68,30 @@ for (const map of ['circuit', 'cdc']) {
     for (const [k, focus, status] of out) expect(focus === k && status === 'run', `${k}: focus ${focus}, status ${status}`);
   });
 }
-await check('feedback popup opens and Send needs a rating', async () => {
+await check('feedback popup opens and Send needs every required answer', async () => {
   const r = await page.evaluate(() => {
+    const $ = id => document.getElementById(id), send = $('fbSend');
+    const pick = (box, label) => [...$(box).children].find(b => b.textContent === label).click();
     window.tpFeedback.open();
-    const send = document.getElementById('fbSend'), before = send.disabled;
-    document.querySelector('#fbStars .star').click();
-    const out = { shown: !document.getElementById('fb').hidden, before, after: send.disabled,
-      realOn: window.tpFeedback.realism, realShown: !document.getElementById('fbReal').hidden };
-    document.getElementById('fbLater').click();
+    const out = { shown: !$('fb').hidden, realOn: window.tpFeedback.realism, realShown: !$('fbReal').hidden, steps: [] };
+    const note = name => out.steps.push([name, send.disabled]);
+    note('nothing');
+    document.querySelector('#fbStars .star').click(); note('rating');
+    if (out.realOn){
+      pick('fbTook', 'Passed'); note('rating+passed');
+      pick('fbHelp', '4'); note('rating+passed+help');
+      const d = $('fbDiff'); d.value = 'Slope was steeper'; d.dispatchEvent(new Event('input')); note('all');
+      d.value = ''; d.dispatchEvent(new Event('input')); pick('fbTook', 'Not yet'); note('not yet+help');
+    }
+    $('fbLater').click();
     return out;
   });
   expect(r.shown, 'popup did not open');
-  expect(r.before && !r.after, `Send disabled before rating: ${r.before}, after: ${r.after}`);
   expect(r.realShown === r.realOn, `realism questions shown: ${r.realShown}, switched on: ${r.realOn}`);
+  const want = r.realOn
+    ? { nothing: true, rating: true, 'rating+passed': true, 'rating+passed+help': true, all: false, 'not yet+help': false }
+    : { nothing: true, rating: false };
+  for (const [step, disabled] of r.steps) expect(disabled === want[step], `after "${step}" Send disabled is ${disabled}, expected ${want[step]}`);
 });
 await check('test mode sends nothing to the Google Form', async () => {
   await page.evaluate(() => { document.dispatchEvent(new Event('visibilitychange')); dispatchEvent(new Event('pagehide')); });
