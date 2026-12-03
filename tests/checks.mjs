@@ -68,19 +68,35 @@ for (const map of ['circuit', 'cdc']) {
     for (const [k, focus, status] of out) expect(focus === k && status === 'run', `${k}: focus ${focus}, status ${status}`);
   });
 }
-await check('feedback popup opens and Send needs a rating', async () => {
+await check('feedback popup opens and Send needs every required answer', async () => {
   const r = await page.evaluate(() => {
+    const $ = id => document.getElementById(id), send = $('fbSend');
+    const pick = (box, label) => [...$(box).children].find(b => b.textContent === label).click();
     window.tpFeedback.open();
-    const send = document.getElementById('fbSend'), before = send.disabled;
-    document.querySelector('#fbStars .star').click();
-    const out = { shown: !document.getElementById('fb').hidden, before, after: send.disabled,
-      realOn: window.tpFeedback.realism, realShown: !document.getElementById('fbReal').hidden };
-    document.getElementById('fbLater').click();
+    const out = { shown: !$('fb').hidden, realOn: window.tpFeedback.realism, realShown: !$('fbReal').hidden, steps: [] };
+    const note = name => out.steps.push([name, send.disabled]);
+    note('nothing');
+    document.querySelector('#fbStars .star').click(); note('rating');
+    if (out.realOn){
+      pick('fbTook', 'Passed'); note('rating+passed');
+      pick('fbHelp', '4'); note('rating+passed+help');
+      const d = $('fbDiff'); d.value = 'Slope was steeper'; d.dispatchEvent(new Event('input')); note('all');
+      d.value = ''; d.dispatchEvent(new Event('input')); pick('fbTook', 'Not yet'); note('not yet+help');
+    }
+    out.noClose = !$('fbLater') && !$('fbX');
+    document.getElementById('fb').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    out.openAfterEsc = !$('fb').hidden;
+    window.tpFeedback.close();
     return out;
   });
   expect(r.shown, 'popup did not open');
-  expect(r.before && !r.after, `Send disabled before rating: ${r.before}, after: ${r.after}`);
+  expect(r.noClose, 'popup still has a Not now or close button');
+  expect(r.openAfterEsc, 'Escape closed the popup');
   expect(r.realShown === r.realOn, `realism questions shown: ${r.realShown}, switched on: ${r.realOn}`);
+  const want = r.realOn
+    ? { nothing: true, rating: true, 'rating+passed': true, 'rating+passed+help': true, all: false, 'not yet+help': false }
+    : { nothing: true, rating: false };
+  for (const [step, disabled] of r.steps) expect(disabled === want[step], `after "${step}" Send disabled is ${disabled}, expected ${want[step]}`);
 });
 await check('test mode sends nothing to the Google Form', async () => {
   await page.evaluate(() => { document.dispatchEvent(new Event('visibilitychange')); dispatchEvent(new Event('pagehide')); });
@@ -99,14 +115,37 @@ await check('test hooks are absent without ?test=1', async () => {
   expect(!has, 'window.__tp is exposed to players');
 });
 
+await check('feedback popup is forced from the 2nd restart and survives a reload', async () => {
+  const p = await openPage(browser, base, { viewport: { width: 1280, height: 800 } });
+  const pg = p.page;
+  await pg.evaluate(() => { localStorage.setItem('tp-player', 'Check'); localStorage.setItem('tp-tut-hide', '1'); localStorage.removeItem('tp-restarts'); localStorage.removeItem('tp-fb-done'); });
+  await pg.reload({ waitUntil: 'load' }); await pg.waitForTimeout(400);
+  const isOpen = () => pg.evaluate(() => !document.getElementById('fb').hidden);
+  await pg.evaluate(() => window.tpFeedback.countRestart());
+  expect(!(await isOpen()), 'popup opened after the 1st restart');
+  await pg.evaluate(() => window.tpFeedback.countRestart());
+  expect(await isOpen(), 'popup did not open after the 2nd restart');
+  await pg.reload({ waitUntil: 'load' }); await pg.waitForTimeout(1500);
+  expect(await isOpen(), 'popup did not come back after a reload');
+  await pg.evaluate(() => localStorage.setItem('tp-fb-done', '1'));
+  await pg.reload({ waitUntil: 'load' }); await pg.waitForTimeout(1500);
+  expect(!(await isOpen()), 'popup came back after it was sent');
+  await p.ctx.close();
+  expect(p.errors.length === 0, p.errors.join(' | '));
+});
+
 // ---- Phone ----
-await check('phone screen loads with no errors and no sideways scroll', async () => {
+await check('phone: no errors, no sideways scroll, feedback Send reachable', async () => {
   const p = await openPage(browser, withQuery('test=1'), { ...devices['iPhone 13'] });
   const wide = await p.page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   await p.page.screenshot({ path: resolve(shots, 'phone.png') });
+  await p.page.evaluate(() => { window.tpFeedback.open(); document.querySelectorAll('#fbTook button')[1].click(); });
+  const send = p.page.locator('#fbSend'); await send.scrollIntoViewIfNeeded();
+  const sb = await send.boundingBox(), vh = p.page.viewportSize().height;
   await p.ctx.close();
   expect(p.errors.length === 0, p.errors.join(' | '));
   expect(wide <= 1, `page is ${wide}px wider than the screen`);
+  expect(sb && sb.y >= 0 && sb.y + sb.height <= vh, 'feedback Send button cannot be reached on a phone');
 });
 
 await browser.close();
