@@ -335,9 +335,8 @@ ul.check li .tag{font-size:10.5px;color:var(--accent);font-weight:700;letter-spa
 </div>
 <div class="fb" id="fb" hidden role="dialog" aria-modal="true" aria-labelledby="fbT">
   <form class="fbox" id="fbForm" novalidate>
-    <button class="fbx" type="button" id="fbX" aria-label="Close">×</button>
     <h2 id="fbT">How's the trainer?</h2>
-    <p>You've done a few runs. Quick rating helps me make it better.</p>
+    <p>Answer a few quick questions to keep driving. It helps make the trainer more like the real test.</p>
     <span class="lbl">Rate your experience</span>
     <div class="stars" id="fbStars" role="radiogroup" aria-label="Rating, 1 to 5"></div>
     <div class="scale"><span>Not useful</span><span>Very useful</span></div>
@@ -352,7 +351,6 @@ ul.check li .tag{font-size:10.5px;color:var(--accent);font-weight:700;letter-spa
       <textarea id="fbDiff" maxlength="500" hidden placeholder="e.g. The examiner checked mirrors at the slope, the crank course was tighter…"></textarea>
     </div>
     <div class="row">
-      <button class="btn ghost" type="button" id="fbLater">Not now</button>
       <button class="btn" type="submit" id="fbSend" disabled>Send</button>
     </div>
     <span class="fine">Sent with your player name. Only your answers here are collected.</span>
@@ -2837,7 +2835,7 @@ function updatePanel(){
 }
 
 // ---------- Loop ----------
-function tutOpen(){ const t = document.getElementById('tut'), g = document.getElementById('gate'); return (!!t && !t.hidden) || (!!g && !g.hidden); }   // name box or controls popup open: game waits
+function tutOpen(){ const t = document.getElementById('tut'), g = document.getElementById('gate'), f = document.getElementById('fb'); return (!!t && !t.hidden) || (!!g && !g.hidden) || (!!f && !f.hidden); }   // name box, controls or feedback popup open: game waits
 // One game tick. The frame loop calls it; test mode calls it directly with a fixed dt.
 function simStep(dt){
   S.t += dt;
@@ -3090,7 +3088,8 @@ requestAnimationFrame(frame);
 </script>
 
 <script>
-// Feedback popup: shows after every 3rd user restart until the player sends a rating once.
+// Feedback popup: from the 2nd restart on, it opens and stays until the player sends it once.
+// It has no close button. The game waits while it is open, and it reopens after a reload until sent.
 window.tpFeedback = (() => {
   const FORM = 'https://docs.google.com/forms/d/e/1FAIpQLSeX5JCKJz8nysczQptAT_mlhZH2z7xA-dbemvRqffus2qCcqA/formResponse';
   const F_NAME = 'entry.1771444461', F_RATE = 'entry.1737797565', F_TEXT = 'entry.1885023284';
@@ -3098,7 +3097,7 @@ window.tpFeedback = (() => {
   // The answer words must match the Form's options exactly: Not yet / Passed / Failed, and 1 to 5.
   const F_TOOK = 'entry.2098591976', F_HELP = 'entry.1721362428', F_DIFF = 'entry.1834976180';
   const REAL_ON = !!(F_TOOK && F_HELP && F_DIFF);
-  const K_N = 'tp-restarts', K_NEXT = 'tp-fb-next', K_DONE = 'tp-fb-done', GAP = 3;
+  const K_N = 'tp-restarts', K_DONE = 'tp-fb-done', FORCE_AT = 2;
   const get = (k, d) => { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch(e) { return d; } };
   const set = (k, v) => { try { localStorage.setItem(k, String(v)); } catch(e) {} };
   const $ = id => document.getElementById(id);
@@ -3133,7 +3132,6 @@ window.tpFeedback = (() => {
   // Keep keys typed here away from the driving controls.
   ['keydown','keyup'].forEach(t => fb.addEventListener(t, e => {
     e.stopPropagation();
-    if (t === 'keydown' && e.key === 'Escape' && !form.hidden) later();
   }));
 
   function open(){
@@ -3144,7 +3142,6 @@ window.tpFeedback = (() => {
     lastFocus = document.activeElement; setTimeout(() => stars.children[0].focus(), 30);
   }
   function close(){ fb.hidden = true; const cv = $('cv'); if (cv) cv.focus(); }
-  function later(){ set(K_NEXT, Number(get(K_N, 0)) + GAP); close(); }
 
   function post(params){
     const body = new URLSearchParams(params);
@@ -3173,16 +3170,22 @@ window.tpFeedback = (() => {
     set(K_DONE, '1');
     form.hidden = true; thanks.hidden = false; setTimeout(() => $('fbDone').focus(), 30);
   });
-  $('fbLater').onclick = later; $('fbX').onclick = later; $('fbDone').onclick = close;
+  $('fbDone').onclick = close;
 
   // Called on each restart the player chooses (button, Enter, overlay, checkpoint menu).
   function countRestart(){
     if (window.TP_TEST) return;   // automated checks never trigger the feedback popup
-    const n = Number(get(K_N, 0)) + 1; set(K_N, n);
-    if (get(K_DONE, '') === '1') return;
-    const tut = $('tut'); if (n >= Number(get(K_NEXT, GAP)) && $('gate').hidden && (!tut || tut.hidden)) open();
+    set(K_N, Number(get(K_N, 0)) + 1);
+    due();
   }
-  return { countRestart, open, realism: REAL_ON };
+  // Open once it's owed and the name box and controls popup are out of the way. Also runs on load and every second,
+  // so a reload or closing the controls popup can't skip it.
+  function due(){
+    if (window.TP_TEST || get(K_DONE, '') === '1' || Number(get(K_N, 0)) < FORCE_AT || !fb.hidden) return;
+    const tut = $('tut'); if ($('gate').hidden && (!tut || tut.hidden)) open();
+  }
+  setInterval(due, 1000);
+  return { countRestart, open, close, realism: REAL_ON, forceAt: FORCE_AT, isOpen: () => !fb.hidden };
 })();
 </script>
 <script>
