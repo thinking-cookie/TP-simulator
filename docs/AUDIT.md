@@ -20,7 +20,7 @@ Inside `index.html`, one script block runs from line 418 to 2890: **2,470 lines*
 1. **Copies of the game.** `test/` and `tracking-test/` are full copies. Fixes to `index.html` never reach them. `test/` already lacks the report card, penalties toggle and parking timer. `tracking-test/` is now obsolete: tracking moved into the main game on 2026-12-01.
 2. **One giant file.** 11× the 300-line limit. Any change means scrolling through code for maps, sound, physics and popups at once. Two people (or two AI sessions) editing it will clash.
 3. **Saving is scattered.** 13 storage keys (`tp-map`, `tp-night`, `tp-player`, `sfx-muted`, ...) are read and written in 24 places. The Google Form address appears 3 times. Rename one key and something silently resets.
-4. **Long lines hide size.** One line is 58 KB of sound data. 14 others are 300–950 characters. The real code is bigger than the line count says.
+4. **Long lines hide size.** One line is 58 KB of sound data. 13 others are 300–950 characters. The real code is bigger than the line count says.
 5. **Maps mixed with engine.** Both maps (lines 1177–1375) sit in the middle of the engine. Adding a third map means editing the engine file.
 6. **Very long functions.** `renderDriver` (driver's-seat view) is 311 lines on its own. `rules` is 94, `physics` 47.
 7. **Small bug:** a stray `</style>` on line 14 with no opening tag. Harmless now, but confusing.
