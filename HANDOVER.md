@@ -1,24 +1,42 @@
 ---
 project: TP Circuit Trainer
 repo: thinking-cookie/TP-simulator
-level: 3
-levels: [Playable circuit, Test-accurate scoring, Player feedback loop, Public-road maps, Grow the audience]
+roadmap: "Operations Board, Roadmap section: https://claude.ai/artifact/1o6EXAYvCSheZF2oFgRHuV"
+level: 1
+levels: [Cycle 0 - setup, Cycle 1, Later]
 status: in progress
-updated: 2026-12-03
-next: Merge or close the 4 open draft PRs, then read the first realism feedback.
+updated: 2026-12-04
+next: Finish Cycle 0 by switching on PR previews, then start Cycle 1 with /triage on Day 1.
 ---
 # TP Circuit Trainer: session handover
 
-Checkpoint 2026-12-03. Written by Claude from the repo's commits, branches and pull requests. Check it and correct anything wrong.
+Checkpoint 2026-12-04. Written by Claude from the repo, the Operations Board and the TP Build Log. Check it and correct anything wrong.
 
 ## Level
-**3 of 5: Player feedback loop.**
+**Cycle 0 of the roadmap: setup only, 5 of 6 tasks done.** Roadmap: [Operations Board](https://claude.ai/artifact/1o6EXAYvCSheZF2oFgRHuV). Task status: [TP Build Log](https://claude.ai/artifact/7CvPxAnpzE8xgcQZ65SsxT).
 
-1. ✅ Playable circuit: practice map and CDC Ubi map, 3 camera views, manual and auto (Oct 29 to Nov 4).
-2. ✅ Test-accurate scoring: penalties match the TP Class 3A sheet, report card, practice mode (Dec 1).
-3. ⏳ Player feedback loop: session tracking, feedback popup with 3 required realism questions (merged Dec 3, PR #5), test mode and automated checks on every PR (PR #2).
-4. ⬜ Public-road maps: started on branch `feature/road-rules-v2` (Ubi public roads, arrow lamps, give-way rules). 7 commits, untouched since Nov 18, not merged.
-5. ⬜ Grow the audience: TikTok content plan in draft PR #3.
+**Cycle 0: setup (no new features)**
+- ✅ Test mode: `?test=1` exposes position, course and demerits (13 checks)
+- ⏳ GitHub Action: checks run on every PR. Previews still off: set Pages source to GitHub Actions and the repo variable `PREVIEWS` = `on`
+- ✅ `/triage` command (first pass done: F-003, handbrake not found)
+- ✅ 3 realism questions on the Google Form (PR #5). Still to check: send one real feedback and confirm the 3 new Sheet columns fill
+- ✅ Operations doc
+- ✅ Build log page
+
+**Cycle 1 (next)**
+- ⬜ Split `index.html` into about 8 plain files, no build step
+- ⬜ Retire the `test/` folder after the first PR uses previews
+- ⬜ Move wheel and pedal support from `test/` to the live page
+- ⬜ Top-scoring items from the Feedback log
+
+**Later**
+- Session tracking with a privacy note (tracking code is already on main since Dec 1; the privacy note isn't confirmed)
+- Schedule `/triage` every second Monday after 2 smooth cycles
+- One-stop dashboard for feedback, releases and content
+
+**Not on the roadmap:** branch `feature/road-rules-v2` (Ubi public-road map, 7 commits, untouched since Nov 18).
+
+**Follow-ups from the Feedback log:** F-001 ask the G29 user for the pedal axis readout; F-003 make the handbrake key (Space) easy to find; F-002 shipped, TikTok video still to make.
 
 ## Where I left off
 Last merged work (Dec 3): the feedback popup now asks 3 required realism questions and is forced from the 2nd restart until it is sent.
@@ -32,13 +50,13 @@ Open draft PRs:
 Old branches that may be stale: `wheel-support` (Nov 3), `feature/session-tracking` (Dec 1, may already be in main).
 
 ## Next step
-1. Review and merge #6 (name checks).
-2. Decide on #4, #3 and #1: merge, keep or close.
-3. Once players send feedback, read the realism answers (the `/triage` command sorts player feedback).
-4. Then pick up `feature/road-rules-v2` (level 4).
+1. Switch on PR previews (Pages source and `PREVIEWS` variable) to close Cycle 0.
+2. Send one real feedback and confirm the 3 realism columns fill in the Sheet.
+3. Review the open draft PRs: merge #6 (name checks); decide on #4, #3 and #1.
+4. Start Cycle 1: Day 1 run `/triage`, pick items, update the Roadmap. Max 1 feature plus fixes per cycle.
 
 ## Blockers
 None known.
 
 ## Restart prompt
-Read HANDOVER.md in thinking-cookie/TP-simulator, then CHANGELOG.md and the open pull requests. Check what changed since the checkpoint date. Continue from "Next step" without redoing earlier work. Update HANDOVER.md (front matter and sections) at the end of the session.
+Read HANDOVER.md in thinking-cookie/TP-simulator, then the Operations Board (roadmap), the TP Build Log, CHANGELOG.md and the open pull requests. Check what changed since the checkpoint date. Continue from "Next step" without redoing earlier work. Update HANDOVER.md (front matter and sections) at the end of the session.
