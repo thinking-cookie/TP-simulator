@@ -33,6 +33,13 @@ Read this before changing anything. Goal: a beginner can open any file and under
 11. **Run `npm run check` before every push.** All checks must pass. A new feature gets a new check in `tests/checks.mjs`.
 12. **Log player-facing changes in `CHANGELOG.md`.**
 
+## Safety rules
+
+13. **Never read, edit or commit password or secret files** (`.env`, keys, tokens, credentials). None belong in this repo.
+14. **Never upload files with commands** (`scp`, `rsync`, `curl -F`/`-T`, `wget --post-file`, cloud copy). Code leaves only through `git push` to this repo.
+
+Both are enforced by deny rules in `.claude/settings.json`. Add to that list; don't remove from it.
+
 ## Status
 
 The game is still one big `index.html` (see `docs/AUDIT.md`). New code follows these rules now. Old code moves into folders in the steps listed in the audit, one step per pull request, with checks passing after each.
