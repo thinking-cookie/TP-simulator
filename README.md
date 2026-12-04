@@ -1,6 +1,6 @@
 # TP Circuit Trainer
 
-**Practise the Singapore Traffic Police (TP) driving test circuit in your browser — free, no install.**
+**Practise the Singapore Traffic Police (TP) driving test circuit in your browser — 10 free drives with an email sign-up, then a plan. No install.**
 
 ▶ **[Try it live](https://thinking-cookie.github.io/TP-simulator/)**
 
@@ -44,7 +44,13 @@ A browser-based trainer that lets learners **drive** the circuit, not just watch
 - **Beginner guide** (off by default, press `G`) — tells you when to get ready to turn, signal and check, when to brake for a line, and when you are too close, plus parking-sensor beeps when reversing
 - **Over-the-shoulder checks** — tap `Q`/`E` for a quick glance, hold to look out of the rear side window
 - **3D kerbs** in the driver's seat and mirrors, traced from the same map used for kerb hits
-- **Works on desktop and mobile**, single HTML file, no sign-up
+- **Works on desktop and mobile**, single HTML file for the game
+
+## Free drives and plans
+
+- **10 free drives:** sign up with your email and type the 6-digit code we send you. Each start, restart, checkpoint retry or course jump uses one drive. Switching map or gearbox is free until you start driving.
+- **Your free drives belong to your email,** so they carry on across your phone and computer.
+- **Plans:** after the free drives, message us on TikTok to buy a plan (1 week, 1 month or 3 months). You get a login link with a token that works on up to 2 devices until the plan ends.
 
 | Driver's seat | Night mode |
 |---|---|
@@ -87,7 +93,8 @@ This is a simplified practice tool. Real TP test marking covers more items.
 
 ## Product decisions
 
-- **Single HTML file.** No backend, no accounts. Zero friction for a learner who just wants to practise tonight.
+- **Single HTML file for the game.** The game has no build step and no framework. A small server on Cloudflare only decides who may play (free drives, plans); it never changes how the game works.
+- **Try before paying.** 10 free drives with just an email, so learners see what the trainer does before they buy.
 - **Scoring over realism.** The physics are simple on purpose. The value is in building the right habits — signal, check, turn — not in a driving simulator.
 - **Checkpoint retry.** Learners can replay one weak course without restarting the whole circuit.
 - **Practice before scoring.** Penalties can be switched off, so a learner can get the feel of a course first. A run with penalties off never shows a pass.
@@ -103,7 +110,8 @@ This is a simplified practice tool. Real TP test marking covers more items.
 
 ## Run it locally
 
-Download `index.html` and open it in any modern browser. That's it.
+- **Just the game:** open `index.html` in any modern browser. Opened as a file it has no drive limit and no sign-in.
+- **The full site** (sign-up, free drives, tokens, admin page): `npm ci`, then `npm run dev`. Emails are not sent in dev; the code is shown at `/api/dev/lastmail?email=<your email>`. The admin key is `local-admin`.
 
 ## Credits
 

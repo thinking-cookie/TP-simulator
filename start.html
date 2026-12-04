@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Start · TP Circuit Trainer</title>
+<meta name="description" content="Practise the Singapore Traffic Police driving test circuit in your browser. 10 free drives with an email sign-up.">
+<style>
+  :root{--bg:#111418;--panel:#191d23;--raise:#21262e;--line:#2c333d;--fg:#eceef1;--muted:#98a1ad;--accent:#f6c915;--bad:#ef4a4a;--ok:#3fca8b;--sky:#62ccff;color-scheme:dark}
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,'Segoe UI',sans-serif;font-size:15px;line-height:1.45;padding:20px max(16px,env(safe-area-inset-left)) 32px}
+  main{max-width:440px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+  h1{font-size:28px;line-height:1.1;margin:8px 0 0;letter-spacing:.01em}
+  .sub{color:var(--muted);margin:4px 0 0}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px;display:flex;flex-direction:column;gap:10px}
+  .msg{border-radius:8px;padding:12px 14px;border:1px solid var(--accent);background:#2a2610}
+  .msg.bad{border-color:var(--bad);background:#2a1515}
+  .tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+  .tab{background:var(--raise);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:10px;font:inherit;font-weight:700;cursor:pointer}
+  .tab[aria-selected="true"]{border-color:var(--accent);color:var(--accent)}
+  label{font-weight:700;font-size:14px}
+  input{width:100%;font:inherit;font-size:17px;background:var(--raise);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:11px 12px}
+  input:focus-visible,button:focus-visible,a:focus-visible{outline:2px solid var(--sky);outline-offset:2px}
+  input.code{font-size:26px;letter-spacing:8px;text-align:center}
+  .btn{width:100%;background:var(--accent);color:#16181b;border:0;border-radius:8px;padding:12px;font:inherit;font-weight:800;font-size:16px;cursor:pointer}
+  .btn[disabled]{opacity:.6;cursor:default}
+  .row{display:flex;gap:8px;flex-wrap:wrap}
+  .link{background:none;border:0;color:var(--sky);font:inherit;padding:0;text-decoration:underline;cursor:pointer}
+  .small{font-size:13px;color:var(--muted);margin:0}
+  .err{color:#ff8a8a;font-size:14px;margin:0;min-height:0}
+  .plans{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+  .plans li{display:flex;justify-content:space-between;gap:10px;background:var(--raise);border:1px solid var(--line);border-radius:8px;padding:9px 12px}
+  .plans b{color:var(--accent)}
+  a{color:var(--sky)}
+  h2{font-size:17px;margin:0}
+  [hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>TP Circuit Trainer</h1>
+    <p class="sub">Practise the Singapore TP driving test circuit in your browser.</p>
+  </header>
+
+  <div class="msg" id="msg" hidden role="status"></div>
+  <div class="card" id="signedIn" hidden><p style="margin:0" id="signedInText"></p><a class="btn" href="/" style="text-align:center;text-decoration:none">Go to the trainer</a></div>
+
+  <div class="tabs" role="tablist">
+    <button class="tab" role="tab" id="tabFree" aria-controls="free" aria-selected="true">Try 10 free drives</button>
+    <button class="tab" role="tab" id="tabToken" aria-controls="token" aria-selected="false">I have a token</button>
+  </div>
+
+  <section class="card" id="free" role="tabpanel" aria-labelledby="tabFree">
+    <form id="emailForm" novalidate>
+      <div style="display:flex;flex-direction:column;gap:10px">
+        <label for="email">Your email</label>
+        <input id="email" type="email" autocomplete="email" inputmode="email" placeholder="you@example.com" required>
+        <p class="err" id="emailErr" role="alert"></p>
+        <button class="btn" id="emailBtn" type="submit">Send my code</button>
+        <p class="small">We use your email only to confirm your free drives and for messages about your access. <a href="/privacy">Privacy notice</a></p>
+      </div>
+    </form>
+    <form id="codeForm" novalidate hidden>
+      <div style="display:flex;flex-direction:column;gap:10px">
+        <h2>Check your inbox</h2>
+        <p class="small" style="color:var(--fg)">We sent a 6-digit code to <b id="sentTo"></b>. Type it here.</p>
+        <label for="code">Code</label>
+        <input id="code" class="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="\d{6}" placeholder="••••••">
+        <p class="err" id="codeErr" role="alert"></p>
+        <button class="btn" id="codeBtn" type="submit">Start driving</button>
+        <p class="small">Not there in a minute? Check your spam folder.</p>
+        <div class="row"><button type="button" class="link" id="resend">Send a new code</button><span class="small">·</span><button type="button" class="link" id="changeEmail">Change email</button></div>
+      </div>
+    </form>
+  </section>
+
+  <section class="card" id="token" role="tabpanel" aria-labelledby="tabToken" hidden>
+    <form id="tokenForm" novalidate>
+      <div style="display:flex;flex-direction:column;gap:10px">
+        <label for="tok">Your token</label>
+        <input id="tok" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="TP-XXXX-XXXX">
+        <p class="err" id="tokErr" role="alert"></p>
+        <button class="btn" id="tokBtn" type="submit">Sign in</button>
+        <p class="small">A token works on up to 2 devices.</p>
+      </div>
+    </form>
+  </section>
+
+  <section class="card" id="plansCard">
+    <h2>Plans</h2>
+    <ul class="plans" id="plans"><li><span>1 week</span></li><li><span>1 month</span></li><li><span>3 months</span></li></ul>
+    <p class="small" id="howToBuy">Message us on TikTok with the plan you want. After payment you get a login link with your token.</p>
+    <a id="buyLink" href="https://www.tiktok.com/@thedesignessentials_" target="_blank" rel="noopener">Message us on TikTok</a>
+  </section>
+</main>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const q = new URLSearchParams(location.search);
+  const REASONS = {
+    trial:   ['Your 10 free drives are used. Choose a plan to keep practising.', false],
+    expired: ['Your access has ended. Choose a plan to renew, then sign in with your new token.', false],
+    revoked: ['This token has been turned off. Message us on TikTok if you think this is a mistake.', true],
+    signin:  ['Please sign in again with your token.', false],
+  };
+  const ERR = {
+    invalid: 'Please check the email address.',
+    disposable: 'Please use your own email address, not a temporary one.',
+    wait: 'Too many tries. Please wait a while and try again.',
+    'email-failed': "We couldn't send the email just now. Please try again in a minute.",
+    wrong: 'That code is not right. Please check it and try again.',
+    used: 'That code has already been used. Send a new code.',
+    expired: 'That code has expired. Send a new code.',
+    'too-many': 'Too many wrong tries. Send a new code.',
+    'no-code': 'Send a code first.',
+    unknown: "We don't recognise that token. Please check it.",
+    'device-limit': 'This token is already used on 2 devices. Message us on TikTok to move it to this device.',
+    revoked: 'This token has been turned off. Message us on TikTok if you think this is a mistake.',
+    busy: 'The trainer is busy. Please try again in a minute.',
+    network: 'No connection. Please check your internet and try again.',
+  };
+  const say = (el, reason) => { el.textContent = ERR[reason] || ERR.busy; };
+
+  async function post(path, body) {
+    try {
+      const r = await fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), credentials: 'same-origin' });
+      let j = {}; try { j = await r.json(); } catch (e) {}
+      return { ok: r.ok && j.ok !== false, ...j };
+    } catch (e) { return { ok: false, reason: 'network' }; }
+  }
+
+  function showTab(which) {
+    const tok = which === 'token';
+    $('tabFree').setAttribute('aria-selected', String(!tok)); $('tabToken').setAttribute('aria-selected', String(tok));
+    $('free').hidden = tok; $('token').hidden = !tok;
+  }
+  $('tabFree').onclick = () => showTab('free');
+  $('tabToken').onclick = () => { showTab('token'); $('tok').focus(); };
+
+  const r = q.get('r');
+  if (REASONS[r]) { $('msg').textContent = REASONS[r][0]; $('msg').classList.toggle('bad', REASONS[r][1]); $('msg').hidden = false; }
+  if (q.get('t')) $('tok').value = q.get('t');
+  if (q.get('t') || q.get('tab') === 'token' || r === 'trial' || r === 'expired' || r === 'revoked' || r === 'signin') showTab('token');
+
+  // Free trial: email → code
+  let email = '';
+  async function sendCode(btn) {
+    btn.disabled = true; $('emailErr').textContent = ''; $('codeErr').textContent = '';
+    const res = await post('/api/signup', { email });
+    btn.disabled = false;
+    if (!res.ok) { say($('emailForm').hidden ? $('codeErr') : $('emailErr'), res.reason); return false; }
+    return true;
+  }
+  $('emailForm').onsubmit = async e => {
+    e.preventDefault();
+    email = $('email').value.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) { say($('emailErr'), 'invalid'); $('email').focus(); return; }
+    if (!(await sendCode($('emailBtn')))) return;
+    $('sentTo').textContent = email; $('emailForm').hidden = true; $('codeForm').hidden = false; $('code').value = ''; $('code').focus();
+  };
+  $('resend').onclick = async () => { if (await sendCode($('resend'))) { $('codeErr').textContent = 'A new code is on its way.'; $('code').value = ''; $('code').focus(); } };
+  $('changeEmail').onclick = () => { $('codeForm').hidden = true; $('emailForm').hidden = false; $('email').focus(); };
+  $('code').addEventListener('input', () => { $('code').value = $('code').value.replace(/\D/g, '').slice(0, 6); if ($('code').value.length === 6) $('codeForm').requestSubmit(); });
+  $('codeForm').onsubmit = async e => {
+    e.preventDefault();
+    const code = $('code').value.trim();
+    if (!/^\d{6}$/.test(code)) { $('codeErr').textContent = 'The code has 6 digits.'; return; }
+    $('codeBtn').disabled = true;
+    const res = await post('/api/verify', { email, code });
+    $('codeBtn').disabled = false;
+    if (res.ok) { location.href = '/'; return; }
+    say($('codeErr'), res.reason);
+    if (res.reason === 'wrong' && res.triesLeft) $('codeErr').textContent += ` ${res.triesLeft} ${res.triesLeft === 1 ? 'try' : 'tries'} left.`;
+  };
+
+  // Token
+  $('tokenForm').onsubmit = async e => {
+    e.preventDefault();
+    const code = $('tok').value.trim();
+    if (!code) { say($('tokErr'), 'unknown'); return; }
+    $('tokBtn').disabled = true; $('tokErr').textContent = '';
+    const res = await post('/api/login', { code });
+    $('tokBtn').disabled = false;
+    if (res.ok) { location.href = '/'; return; }
+    say($('tokErr'), res.reason);
+  };
+
+  // Plans and current access (not available when the page is opened as a file).
+  if (location.protocol.startsWith('http')) {
+    fetch('/api/plans').then(r => r.json()).then(p => {
+      const ul = $('plans'); ul.textContent = '';
+      for (const pl of p.plans || []) {
+        const li = document.createElement('li'), a = document.createElement('span'), b = document.createElement('b');
+        a.textContent = pl.name; b.textContent = pl.price; li.append(a, b); ul.append(li);
+      }
+      if (p.howToBuy) { $('howToBuy').textContent = p.howToBuy.text; $('buyLink').href = p.howToBuy.url; }
+    }).catch(() => {});
+    fetch('/api/me', { credentials: 'same-origin' }).then(r => r.json()).then(me => {
+      let text = '';
+      if (me.mode === 'trial' && me.left > 0) text = `You're signed in for the free trial: ${me.left} ${me.left === 1 ? 'drive' : 'drives'} left.`;
+      if (me.mode === 'paid') text = `You're signed in. Access until ${new Date(me.expires).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}.`;
+      if (text) { $('signedInText').textContent = text; $('signedIn').hidden = false; }
+    }).catch(() => {});
+  }
+})();
+</script>
+</body>
+</html>

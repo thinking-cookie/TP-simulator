@@ -147,17 +147,19 @@ ul.check li .tag{font-size:10.5px;color:var(--accent);font-weight:700;letter-spa
 .fb .ok h2{color:var(--ok)}
 .fb .star:focus-visible,.fb textarea:focus-visible,.fb .fbx:focus-visible{outline:2px solid var(--sky);outline-offset:2px}
 /* name gate */
-.gate{position:fixed;inset:0;z-index:50;display:grid;place-items:center;padding:16px;background:rgba(10,12,15,.86);backdrop-filter:blur(3px)}
-.gate form{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:22px;width:100%;max-width:360px;box-sizing:border-box;display:flex;flex-direction:column;gap:12px}
-.gate h2{margin:0;font-family:var(--display);font-size:34px;line-height:1;color:var(--fg)}
-.gate p{margin:0;color:#cdd2d9;line-height:1.45}
-.gate input{font:inherit;font-size:16px;background:var(--raise);color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:10px 12px}
-.gate input:focus-visible{outline:2px solid var(--sky);outline-offset:2px}
-.gate .err{color:var(--bad);font-size:12.5px;min-height:1em}
-.gate .btn{font-size:18px;padding:10px 12px}
-.gate .btn[disabled]{opacity:.6;cursor:wait}
-.gate small{color:var(--muted);font-size:11.5px}
+.lock{position:fixed;inset:0;z-index:50;display:grid;place-items:center;padding:16px;overflow:auto;background:rgba(10,12,15,.86);backdrop-filter:blur(3px)}
+.lbox{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:22px;width:100%;max-width:380px;box-sizing:border-box;display:flex;flex-direction:column;gap:12px}
+.lock h2{margin:0;font-family:var(--display);font-size:32px;line-height:1.05;color:var(--fg)}
+.lock p{margin:0;color:#cdd2d9;line-height:1.45}
+.lock .lhow{color:var(--muted);font-size:13px}
+.lplans{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.lplans li{display:flex;justify-content:space-between;gap:10px;background:var(--raise);border:1px solid var(--line);border-radius:6px;padding:8px 10px}
+.lplans b{color:var(--accent)}
+.lrow{display:flex;flex-direction:column;gap:8px}
+.lock .btn{font-size:18px;padding:10px 12px;text-align:center;text-decoration:none}
 .player{font-size:12px;color:var(--muted)} .player b{color:var(--fg)}
+.notice{display:flex;align-items:flex-start;gap:8px;background:var(--raise);border:1px solid var(--accent);border-radius:8px;padding:10px 10px 10px 12px;font-size:13px;line-height:1.4}
+.notice p{margin:0;flex:1;min-width:0;overflow-wrap:anywhere} .notice b{color:var(--accent)} .notice a{color:var(--sky)}
 .mk{display:grid;grid-template-columns:22px 1fr;gap:7px 10px;align-items:center;font-size:12.5px;line-height:1.35;color:#cdd2d9}
 .mk b{color:var(--fg)}
 .sw{width:20px;height:16px;border-radius:4px;display:grid;place-items:center;box-sizing:border-box;justify-self:center;font-style:normal}
@@ -236,9 +238,10 @@ ul.check li .tag{font-size:10.5px;color:var(--accent);font-weight:700;letter-spa
   </div>
 
   <aside class="panel">
+    <div class="notice" id="notice" hidden role="status"><p id="noticeText"></p><button type="button" class="x" id="noticeX" aria-label="Dismiss notice">×</button></div>
     <div class="card">
       <div class="head">
-        <div><h1>TP Circuit Trainer</h1><div class="sub">Singapore practical test practice</div><div class="player" id="playerLine" hidden>Playing as <b id="playerName"></b> · <button type="button" id="playerChange">change</button></div></div>
+        <div><h1>TP Circuit Trainer</h1><div class="sub">Singapore practical test practice</div><div class="player" id="playerLine" hidden><b id="accText"></b> · <button type="button" id="accOut">Sign out</button></div></div>
         <label class="mapsel" for="mapSel"><span class="lbl">Map</span><select id="mapSel"><option value="circuit">Practice circuit</option><option value="cdc">Ubi-style circuit</option></select></label>
         <label class="mapsel" for="gbSel"><span class="lbl">Gearbox</span><select id="gbSel"><option value="auto">Automatic</option><option value="manual">Manual with clutch</option></select></label>
         <div class="hbtns"><button class="btn ghost" id="cpBtn" title="Choose a checkpoint to practise">Checkpoints</button><button class="btn" id="restart">Restart <span style="opacity:.6">↵</span></button></div>
@@ -322,16 +325,18 @@ ul.check li .tag{font-size:10.5px;color:var(--accent);font-weight:700;letter-spa
   </aside>
 </div>
 
-<div class="gate" id="gate" hidden role="dialog" aria-modal="true" aria-labelledby="gateT">
-  <form id="gateForm" novalidate>
-    <h2 id="gateT">Before you drive</h2>
-    <p>Enter your name to start practising. It's free.</p>
-    <label class="lbl" for="gateName">Your name</label>
-    <input id="gateName" name="name" type="text" maxlength="40" autocomplete="name" placeholder="e.g. Wei Ling" required>
-    <div class="err" id="gateErr" aria-live="polite"></div>
-    <button class="btn" id="gateBtn" type="submit">Save &amp; play</button>
-    <small>Your name is sent to the trainer's creator to count players. Nothing else is collected.</small>
-  </form>
+<div class="lock" id="lock" hidden role="dialog" aria-modal="true" aria-labelledby="lockT">
+  <div class="lbox">
+    <h2 id="lockT">Keep practising</h2>
+    <p id="lockP"></p>
+    <ul class="lplans" id="lockPlans"><li><span>1 week</span></li><li><span>1 month</span></li><li><span>3 months</span></li></ul>
+    <p class="lhow" id="lockHow">Message us on TikTok with the plan you want. After payment you get a login link with your token.</p>
+    <div class="lrow">
+      <a class="btn" id="lockBuy" href="https://www.tiktok.com/@thedesignessentials_" target="_blank" rel="noopener">Message us on TikTok</a>
+      <a class="btn ghost" id="lockToken" href="/start?tab=token">I have a token</a>
+    </div>
+    <button class="btn ghost" id="lockRetry" type="button" hidden>Try again</button>
+  </div>
 </div>
 <div class="fb" id="fb" hidden role="dialog" aria-modal="true" aria-labelledby="fbT">
   <form class="fbox" id="fbForm" novalidate>
@@ -353,7 +358,7 @@ ul.check li .tag{font-size:10.5px;color:var(--accent);font-weight:700;letter-spa
     <div class="row">
       <button class="btn" type="submit" id="fbSend" disabled>Send</button>
     </div>
-    <span class="fine">Sent with your player name. Only your answers here are collected.</span>
+    <span class="fine">Sent with an anonymous label, not your email. Only your answers here are collected.</span>
     <span class="fine" id="fbNeed" hidden>Answer every question except feedback to send.</span>
   </form>
   <div class="fbox ok" id="fbThanks" hidden>
@@ -369,49 +374,101 @@ ul.check li .tag{font-size:10.5px;color:var(--accent);font-weight:700;letter-spa
 window.TP_TEST = (() => { try { return new URLSearchParams(location.search).get('test') === '1'; } catch(e) { return false; } })();
 </script>
 <script>
-// Name gate: saves the player's name to the creator's Google Form, then lets them play. Never blocks play if sending fails.
+// Launch notice: tells current players the trainer is moving to sign-up + plans. Shows only once both values below are set.
+// Not a popup: it never pauses the game or takes keys. Hidden in test mode. Remove at the switch.
 (() => {
-  const FORM = 'https://docs.google.com/forms/d/e/1FAIpQLSeX5JCKJz8nysczQptAT_mlhZH2z7xA-dbemvRqffus2qCcqA/formResponse';
-  const FIELD = 'entry.1771444461';
-  const KEY = 'tp-player';
-  const gate = document.getElementById('gate'), form = document.getElementById('gateForm'),
-        input = document.getElementById('gateName'), err = document.getElementById('gateErr'), btn = document.getElementById('gateBtn'),
-        line = document.getElementById('playerLine'), nameEl = document.getElementById('playerName');
-  let saved = ''; try { saved = localStorage.getItem(KEY) || ''; } catch(e) {}
+  const LAUNCH_DATE = '';   // e.g. '2027-01-15'
+  const NEW_URL = 'https://tp-simulator.app';
+  const KEY = 'tp-notice-seen';
+  const box = document.getElementById('notice');
+  if (!box || !LAUNCH_DATE || !NEW_URL || window.TP_TEST) return;
+  try { if (localStorage.getItem(KEY) === '1') return; } catch(e) {}
+  const d = new Date(LAUNCH_DATE + 'T00:00:00');
+  const when = isNaN(d) ? LAUNCH_DATE : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  const host = NEW_URL.replace(/^https?:\/\//, '').replace(/\/$/, '');
+  const text = document.getElementById('noticeText');
+  text.innerHTML = '<b>Moving on ' + when + '.</b> The trainer moves to <a target="_blank" rel="noopener"></a>: 10 free drives with an email sign-up, then a plan to keep practising.';
+  const a = text.querySelector('a'); a.href = NEW_URL; a.textContent = host;
+  box.hidden = false;
+  document.getElementById('noticeX').addEventListener('click', () => { box.hidden = true; try { localStorage.setItem(KEY, '1'); } catch(e) {} const cv = document.getElementById('cv'); if (cv) cv.focus(); });
+})();
+</script>
+<script>
+// Access (feature 001): free drives, paid access, the lock screen and the status line.
+// On the real site every new drive asks the server (POST /api/drive); the server decides. A refusal opens the lock
+// screen, which pauses the game (tutOpen). No answer at all (no connection) lets the drive go ahead.
+// In test mode, or when index.html is opened as a file, this is a stub: it never calls the server; in test mode it records calls.
+(() => {
+  const $ = id => document.getElementById(id);
+  const live = !window.TP_TEST && /^https?:$/.test(location.protocol);
+  const lock = $('lock'), line = $('playerLine'), text = $('accText');
+  const fmt = ms => new Date(ms).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  // reason: [title, text, show plans + how to buy]
+  const REASONS = {
+    'trial-over': ['Your 10 free drives are used', 'Choose a plan to keep practising the circuit.', true],
+    expired:      ['Your access has ended', 'Choose a plan to renew, then sign in with your new token.', true],
+    revoked:      ['This token was turned off', 'Message us on TikTok if you think this is a mistake.', true],
+    signin:       ['Please sign in again', 'Sign in with your token, or try 10 free drives with your email.', true],
+    busy:         ['The trainer is busy', "We couldn't check your drives just now. Please try again in a moment.", false],
+  };
+  let state = null;
 
-  // Keep typing in the name box away from the driving controls.
-  ['keydown','keyup'].forEach(t => gate.addEventListener(t, e => e.stopPropagation()));
+  // Keys pressed in the lock screen never reach the car.
+  ['keydown', 'keyup'].forEach(t => lock.addEventListener(t, e => e.stopPropagation()));
 
-  function showLine(n){ nameEl.textContent = n; line.hidden = !n; }
-  function open(){ gate.hidden = false; input.value = saved; err.textContent = ''; setTimeout(() => input.focus(), 30); }
-  function close(){ gate.hidden = true; const cv = document.getElementById('cv'); if (cv) cv.focus(); }
-
-  function send(name){
-    const body = new URLSearchParams({ [FIELD]: name });
-    // Google Forms gives no readable reply to other sites, so this is send-and-forget.
-    return fetch(FORM, { method:'POST', mode:'no-cors', body }).catch(() => {
-      // Fallback: a plain form post into a hidden frame.
-      try {
-        const f = document.createElement('form'); f.method = 'POST'; f.action = FORM; f.target = 'gateSink'; f.style.display = 'none';
-        const i = document.createElement('input'); i.type = 'hidden'; i.name = FIELD; i.value = name; f.appendChild(i);
-        document.body.appendChild(f); f.submit(); setTimeout(() => f.remove(), 3000);
-      } catch(e) {}
-    });
+  function setState(s) {
+    state = s && (s.mode === 'trial' || s.mode === 'paid') ? s : null;
+    if (!state) { line.hidden = true; return; }
+    text.textContent = state.mode === 'trial'
+      ? `Free trial · ${state.left} ${state.left === 1 ? 'drive' : 'drives'} left`
+      : `Access until ${fmt(state.expires)}`;
+    line.hidden = false;
   }
+  function showLock(reason) {
+    const r = REASONS[reason] || REASONS.signin;
+    $('lockT').textContent = r[0]; $('lockP').textContent = r[1];
+    $('lockPlans').hidden = $('lockHow').hidden = $('lockBuy').hidden = !r[2];
+    $('lockRetry').hidden = reason !== 'busy';
+    lock.hidden = false;
+    setTimeout(() => (reason === 'busy' ? $('lockRetry') : $('lockToken')).focus(), 30);
+  }
+  async function drive(why) {
+    if (!live) { if (api._calls) api._calls.push(why || 'drive'); return; }
+    if (!lock.hidden) return;   // already locked: don't ask again
+    let res;
+    try { res = await (await fetch('/api/drive', { method: 'POST', credentials: 'same-origin' })).json(); }
+    catch (e) { return; }       // no connection: let this drive go ahead
+    if (res.ok) {
+      if (res.mode === 'trial') setState({ ...state, mode: 'trial', left: res.left });
+      else if (res.mode === 'paid' && res.expires) setState({ ...state, mode: 'paid', expires: res.expires });
+      return;
+    }
+    showLock(res.reason);
+  }
+  $('lockRetry').onclick = () => { lock.hidden = true; drive('retry'); };
+  $('accOut').onclick = async () => {
+    try { await fetch('/api/logout', { method: 'POST', credentials: 'same-origin' }); } catch (e) {}
+    location.href = '/start';
+  };
 
-  form.addEventListener('submit', async e => {
-    e.preventDefault();
-    const name = input.value.replace(/\s+/g,' ').trim();
-    if (name.length < 2){ err.textContent = 'Please enter at least 2 letters.'; input.focus(); return; }
-    btn.disabled = true; btn.textContent = 'Saving…';
-    await Promise.race([send(name), new Promise(r => setTimeout(r, 2500))]);
-    saved = name; try { localStorage.setItem(KEY, name); } catch(e) {}
-    btn.disabled = false; btn.textContent = 'Save & play';
-    showLine(name); close();
-  });
-  document.getElementById('playerChange').addEventListener('click', open);
+  const api = { drive, lock: showLock, setState, state: () => state, label: () => (state && state.label) || 'Anonymous' };
+  if (window.TP_TEST) api._calls = [];
+  window.tpAccess = api;
 
-  if (saved) showLine(saved); else if (!window.TP_TEST) open();   // test mode: no name box, nothing sent to the Form
+  if (live) {
+    fetch('/api/me', { credentials: 'same-origin' }).then(r => r.json()).then(me => {
+      if (me.mode !== 'trial' && me.mode !== 'paid') return;
+      setState(state ? { ...me, ...state, label: me.label } : me);   // a drive answer may have arrived first: keep its count
+    }).catch(() => {});
+    fetch('/api/plans').then(r => r.json()).then(p => {
+      const ul = $('lockPlans'); ul.textContent = '';
+      for (const pl of p.plans || []) {
+        const li = document.createElement('li'), a = document.createElement('span'), b = document.createElement('b');
+        a.textContent = pl.name; b.textContent = pl.price; li.append(a, b); ul.append(li);
+      }
+      if (p.howToBuy) { $('lockHow').textContent = p.howToBuy.text; $('lockBuy').href = p.howToBuy.url; }
+    }).catch(() => {});
+  }
 })();
 </script>
 
@@ -1534,7 +1591,9 @@ function gotoCheckpoint(key){
   S.focusKey = target; lastSay = ''; updateGuide();
   renderLog(); renderChecklist(); flash('Practising: '+NAMES[target],'info',1800);
 }
-function retryCheckpoint(){ if (window.tpTrack) window.tpTrack.retry(); gotoCheckpoint(null); }
+// Each new drive (first start, restart, checkpoint retry, course jump) is counted by tpAccess (free trial).
+const countDrive = why => { if (window.tpAccess) window.tpAccess.drive(why); };
+function retryCheckpoint(){ if (window.tpTrack) window.tpTrack.retry(); gotoCheckpoint(null); countDrive('retry'); }
 function openCpMenu(){
   document.getElementById('ov').hidden = true;
   let html = ORDER.map(k => `<button class="cpi" data-k="${k}"><b>${NAMES[k]}</b><small>${S.done[k] ? 'Passed ✓ · practise it again' : 'Not done yet'}</small></button>`).join('');
@@ -1543,6 +1602,7 @@ function openCpMenu(){
   document.getElementById('cpMenu').hidden = false; if (S.status==='run') paused = true;
 }
 function jumpTo(key){
+  countDrive('jump');
   const base = S.status==='run' ? snap() : {...lastCp, done:{...lastCp.done}, log:lastCp.log.map(l => ({...l}))};
   base.done[key] = false;
   restart(false);
@@ -1557,7 +1617,7 @@ function restart(full){ if (full !== false) Sfx.play('door-close-1', {volume:.35
   document.getElementById('ov').hidden = true; renderLog(); renderChecklist(); cv.focus(); lastSay = ''; updateGuide();
   document.getElementById('routeBtn').hidden = !ROUTE; if (full !== false && ROUTE) showBrief(); }
 
-function userRestart(){ if (window.tpTrack) window.tpTrack.retry(); restart(); if (window.tpFeedback) window.tpFeedback.countRestart(); }
+function userRestart(){ if (window.tpTrack) window.tpTrack.retry(); restart(); countDrive('restart'); if (window.tpFeedback) window.tpFeedback.countRestart(); }
 // Read-only view of the game for the session tracker.
 window.tpState = () => { const k = nextTask(); return { map: MAPID, course: k ? NAMES[k] : 'After finishing', running: !!S && S.status === 'run' && !paused }; };
 function flash(text, kind='info', dur){ flashes.push({text,kind,t:performance.now(),dur:dur||(kind==='bad'?2200:1800)}); if (flashes.length>3) flashes.shift(); }
@@ -1820,13 +1880,17 @@ document.getElementById('restart').onclick = () => userRestart();
 document.getElementById('cpBtn').onclick = openCpMenu;
 const gbSel = document.getElementById('gbSel'); gbSel.value = MANUAL ? 'manual' : 'auto';
 function setGearHint(){ document.getElementById('gearHint').innerHTML = MANUAL ? 'Shift + ↑ ↓ to shift' : '<kbd>R</kbd> rev · <kbd>F</kbd> drive'; }
+// Switching map or gearbox starts a fresh run: free before the car has moved, a counted drive after (else switching back and forth = free runs).
+const drivenThisRun = () => !!S && S.car.dist > 0.5;
 gbSel.onchange = () => { MANUAL = gbSel.value === 'manual'; try { localStorage.setItem('tp-gearbox', MANUAL ? 'manual' : 'auto'); } catch(e) {}
-  setGearHint(); restart(false); flash(MANUAL ? 'Manual: clutch in (Shift), Shift+↑ into 1st, then lift the clutch with a little gas' : 'Automatic gearbox', 'info', 3200); };
+  const moved = drivenThisRun();
+  setGearHint(); restart(false); if (moved) countDrive('gearbox'); flash(MANUAL ? 'Manual: clutch in (Shift), Shift+↑ into 1st, then lift the clutch with a little gas' : 'Automatic gearbox', 'info', 3200); };
 setGearHint();
 const mapSel = document.getElementById('mapSel'); mapSel.value = MAPID;
 mapSel.onchange = () => {
+  const moved = drivenThisRun();
   loadMap(mapSel.value); try { localStorage.setItem('tp-map', MAPID); } catch(e) {}
-  tex = null; TEXL = []; MV = null; restart(); flash('Map: ' + MAP.name, 'info', 1600);
+  tex = null; TEXL = []; MV = null; restart(); if (moved) countDrive('map'); flash('Map: ' + MAP.name, 'info', 1600);
 };
 document.getElementById('viewBtn').onclick = () => { cycleView(); cv.focus(); };
 document.getElementById('cpBtn2').onclick = openCpMenu;
@@ -2835,7 +2899,7 @@ function updatePanel(){
 }
 
 // ---------- Loop ----------
-function tutOpen(){ const t = document.getElementById('tut'), g = document.getElementById('gate'), f = document.getElementById('fb'); return (!!t && !t.hidden) || (!!g && !g.hidden) || (!!f && !f.hidden); }   // name box, controls or feedback popup open: game waits
+function tutOpen(){ const t = document.getElementById('tut'), g = document.getElementById('lock'), f = document.getElementById('fb'); return (!!t && !t.hidden) || (!!g && !g.hidden) || (!!f && !f.hidden); }   // lock screen, controls or feedback popup open: game waits
 // One game tick. The frame loop calls it; test mode calls it directly with a fixed dt.
 function simStep(dt){
   S.t += dt;
@@ -2884,6 +2948,7 @@ if (window.TP_TEST){
   document.documentElement.dataset.test = '1';
 }
 restart();
+countDrive('start');
 if (ROUTE) showBrief(); else if (!focused) showOv('focus','Ready to drive','Click below to give the circuit keyboard control, then follow the yellow arrow to the crank course.');
 requestAnimationFrame(frame);
 })();
@@ -3077,10 +3142,10 @@ requestAnimationFrame(frame);
   $('tutX').onclick = close;
   const tb = $('tutBtn'); if (tb) tb.onclick = open;
 
-  // First visit: wait for the name box to close, then show the controls.
+  // First visit: show the controls, unless the lock screen is open (then wait for it to close).
   let hide = false; try { hide = localStorage.getItem(KEY) === '1'; } catch(e) {}
   if (!hide && !window.TP_TEST){
-    const gate = $('gate');
+    const gate = $('lock');
     if (!gate || gate.hidden) open();
     else { const mo = new MutationObserver(() => { if (gate.hidden){ mo.disconnect(); open(); } }); mo.observe(gate, { attributes:true, attributeFilter:['hidden'] }); }
   }
@@ -3158,7 +3223,7 @@ window.tpFeedback = (() => {
     e.preventDefault();
     if (!ready()) return;
     send.disabled = true; send.textContent = 'Sending…';
-    const name = get('tp-player', '') || 'Anonymous';
+    const name = window.tpAccess ? window.tpAccess.label() : 'Anonymous';   // anonymous account label, never the email or token
     const comment = txt.value.replace(/\s+/g, ' ').trim();
     const params = { [F_NAME]: name, [F_RATE]: String(rating), [F_TEXT]: comment };
     if (REAL_ON){
@@ -3178,11 +3243,11 @@ window.tpFeedback = (() => {
     set(K_N, Number(get(K_N, 0)) + 1);
     due();
   }
-  // Open once it's owed and the name box and controls popup are out of the way. Also runs on load and every second,
+  // Open once it's owed and the lock screen and controls popup are out of the way. Also runs on load and every second,
   // so a reload or closing the controls popup can't skip it.
   function due(){
     if (window.TP_TEST || get(K_DONE, '') === '1' || Number(get(K_N, 0)) < FORCE_AT || !fb.hidden) return;
-    const tut = $('tut'); if ($('gate').hidden && (!tut || tut.hidden)) open();
+    const tut = $('tut'), lk = $('lock'); if ((!lk || lk.hidden) && (!tut || tut.hidden)) open();
   }
   setInterval(due, 1000);
   return { countRestart, open, close, realism: REAL_ON, forceAt: FORCE_AT, isOpen: () => !fb.hidden };
@@ -3220,7 +3285,7 @@ window.tpTrack = (() => {
   const save = () => set(K_PEND, Object.keys(acc).length ? JSON.stringify({ session, acc }) : null);
 
   function rows(sess, a){
-    const name = get('tp-player') || 'Anonymous';
+    const name = window.tpAccess ? window.tpAccess.label() : 'Anonymous';   // anonymous account label, never the email or token
     return Object.values(a).filter(x => x.r || x.f || x.sec >= 5).map(x => ({
       [F.name]: name, [F.session]: sess, [F.map]: x.map, [F.course]: x.course,
       [F.retries]: String(x.r), [F.fails]: String(x.f),

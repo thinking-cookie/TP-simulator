@@ -1,11 +1,16 @@
 {
   "name": "tp-simulator",
   "private": true,
-  "description": "Dev tools only. The site itself has no build step.",
+  "description": "Dev tools only. The game itself has no build step; build:site only copies the files to publish into dist/.",
   "scripts": {
-    "check": "node tests/checks.mjs"
+    "check": "node tests/checks.mjs",
+    "check:server": "node tests/server.mjs",
+    "build:site": "node scripts/build-site.mjs",
+    "db:local": "wrangler d1 execute tp-trainer --local --file=schema.sql",
+    "dev": "npm run build:site && npm run db:local && wrangler pages dev dist --binding DEV_MODE=1 --binding SESSION_SECRET=local-dev-secret --binding ADMIN_KEY=local-admin"
   },
   "devDependencies": {
-    "playwright": "1.63.0"
+    "playwright": "1.63.0",
+    "wrangler": "^4.171.0"
   }
 }

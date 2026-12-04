@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Confirm · TP Circuit Trainer</title>
+<style>
+  :root{--bg:#111418;--panel:#191d23;--line:#2c333d;--fg:#eceef1;--muted:#98a1ad;--accent:#f6c915;--sky:#62ccff;color-scheme:dark}
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;display:grid;place-items:center;background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,'Segoe UI',sans-serif;padding:16px}
+  main{max-width:380px;width:100%;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:20px;display:flex;flex-direction:column;gap:12px}
+  h1{font-size:22px;margin:0} p{margin:0;color:var(--muted);line-height:1.5}
+  .btn{width:100%;background:var(--accent);color:#16181b;border:0;border-radius:8px;padding:12px;font:inherit;font-weight:800;font-size:16px;cursor:pointer}
+  .btn[disabled]{opacity:.6}
+  .err{color:#ff8a8a} a{color:var(--sky)}
+  [hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+  <h1>Your free drives are ready</h1>
+  <p>Press the button to open the trainer in this browser.</p>
+  <!-- Nothing happens until the button is pressed: email scanners that open links can't use up the code. -->
+  <button class="btn" id="go">Continue to the game</button>
+  <p class="err" id="err" role="alert" hidden></p>
+  <p id="again" hidden><a href="/start">Get a new code</a></p>
+</main>
+<script>
+(() => {
+  const l = new URLSearchParams(location.search).get('l') || '';
+  const go = document.getElementById('go'), err = document.getElementById('err'), again = document.getElementById('again');
+  const MSG = { used: 'This link has already been used.', expired: 'This link has expired.', 'too-many': 'This code was cancelled after too many wrong tries.' };
+  if (!l) { go.hidden = true; err.textContent = 'This link is incomplete.'; err.hidden = false; again.hidden = false; return; }
+  go.onclick = async () => {
+    go.disabled = true;
+    let res = { ok: false, reason: 'network' };
+    try { const r = await fetch('/api/verify', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ link: l }), credentials: 'same-origin' }); res = await r.json(); } catch (e) {}
+    if (res.ok) { location.href = '/'; return; }
+    go.disabled = false;
+    err.textContent = MSG[res.reason] || 'Something went wrong. Please try again.'; err.hidden = false;
+    if (MSG[res.reason]) { go.hidden = true; again.hidden = false; }
+  };
+})();
+</script>
+</body>
+</html>
