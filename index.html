@@ -982,8 +982,36 @@ function drawObjects3D(cam, withTrees){
         }}); }
     }
   }
+  if (cam.rl) queueRampSlabs(items, cam.rl);
   items.sort((a,b) => b.z - a.z);
   for (const it of items) it.f();
+}
+// The slope ramp is part of the road image, which is drawn before any object. Objects behind the ramp
+// (trees past the crest, the kerbs and road beyond it) would then paint over it, so the ramp looked see-through.
+// Redraw the ramp pixels on top in 2 m depth slabs, each placed in the far-to-near object order.
+const RAMP_SLAB = 2;
+function queueRampSlabs(items, rl){
+  const B = rl.B; if (!B.rd || B.ry1 < B.ry0) return;
+  const {w, h, rd, buf} = B;
+  // one image holding only the ramp pixels; each depth band is a strip of its rows (the ramp's
+  // surface gets nearer row by row down the screen, so a band of rows is a band of depth)
+  let L = B.layer; if (!L || L.w !== w || L.h !== h) L = B.layer = mkBuf(w, h);
+  if (L.y1 !== undefined) L.buf.fill(0, L.y0*w, (L.y1+1)*w);
+  let x0 = w, x1 = -1; const bands = []; let cur = null;
+  for (let y = B.ry0; y <= B.ry1; y++){ const row = y*w, xa = B.rxa[y], xb = B.rxb[y]; if (xa > xb) continue;
+    let dmin = Infinity;
+    for (let x = xa; x <= xb; x++){ const d = rd[row+x]; if (!d) continue; L.buf[row+x] = buf[row+x]; if (d < dmin) dmin = d; }
+    if (xa < x0) x0 = xa; if (xb > x1) x1 = xb;
+    const k = Math.floor(dmin/RAMP_SLAB);
+    if (cur && cur.k === k && cur.y1 === y-1) cur.y1 = y; else bands.push(cur = {k, y0: y, y1: y});
+  }
+  L.y0 = B.ry0; L.y1 = B.ry1;
+  if (x1 < x0) return;
+  L.c2.putImageData(L.img, 0, 0, x0, B.ry0, x1-x0+1, B.ry1-B.ry0+1);
+  const sx = rl.w/w, sy = rl.h/h;
+  for (const b of bands) items.push({z: (b.k+1)*RAMP_SLAB, f(){
+    ctx.drawImage(L.can, x0, b.y0, x1-x0+1, b.y1-b.y0+1, rl.x + x0*sx, rl.y + b.y0*sy, (x1-x0+1)*sx, (b.y1-b.y0+1)*sy);
+  }});
 }
 
 // ---------- screen card: what is on the road ahead ----------
@@ -2893,18 +2921,40 @@ function heightAt(x, y){
   if (u <= R.Lup + R.Ldn) return R.H - R.g2*(u - R.Lup);
   return 0;
 }
+// cheap test: is any part of the ramp within 260 m in front of the eye? (sky rows skip the per-pixel trace when not)
+function rampVisible(ex, ey, hd, R){
+  const fx = Math.cos(hd), fy = Math.sin(hd);
+  if (ex > R.x0 - 3 && ex < R.x1 + 3 && ey < R.yb + 3 && ey > R.yb - R.Lup - R.Ldn - 3) return true;
+  for (const [x, y] of [[R.x0, R.yb], [R.x1, R.yb], [R.x0, R.yb - R.Lup - R.Ldn], [R.x1, R.yb - R.Lup - R.Ldn]]){
+    const dx = x - ex, dy = y - ey; if (dx*fx + dy*fy > -2 && Math.hypot(dx, dy) < 260) return true;
+  }
+  return false;
+}
 function castView(B, ex, ey, eyeH, hd, f, hz, flip, hl){
   const R = rampInfo(), ue = R.yb - ey, A2 = R.H + R.g2*R.Lup;
+  const rv = R.H > 0 && rampVisible(ex, ey, hd, R), yTop = R.yb - R.Lup - R.Ldn;
+  const Dmin = Math.hypot(Math.max(R.x0 - ex, 0, ex - R.x1), Math.max(yTop - ey, 0, ey - R.yb));
   const {buf,w,h} = B, fx = Math.cos(hd), fy = Math.sin(hd), rx = -fy*(flip?-1:1), ry = fx*(flip?-1:1);
+  // depth of the slope ramp under each pixel (0 = not ramp), so trees, kerbs and signs behind it can be hidden later
+  if (!B.rd || B.rd.length !== w*h) B.rd = new Float32Array(w*h); else B.rd.fill(0);
+  B.ry0 = h; B.ry1 = -1;
+  if (!B.rxa || B.rxa.length !== h){ B.rxa = new Int16Array(h); B.rxb = new Int16Array(h); }   // ramp column range per row
   for (let y=0;y<h;y++){
-    const row = y*w;
+    const row = y*w; B.rxa[y] = 1; B.rxb[y] = 0;
+    // m: how far this row's ray drops per metre ahead (negative = it points upward, above the flat horizon)
+    const m = (y - hz + 0.5)/f;
+    let sky = 0, far = false;
     if (y < hz){ const t = y/Math.max(1,hz); const r = night ? (6+22*t)|0 : (127+(223-127)*t)|0, g = night ? (10+26*t)|0 : (191+(238-191)*t)|0, b = night ? (26+40*t)|0 : (232+(245-232)*t)|0;
-      buf.fill((255<<24)|(b<<16)|(g<<8)|r, row, row+w); continue; }
-    const d = eyeH*f/(y - hz + 0.5);
-    if (d > 260){ buf.fill(night ? 0xff2a1e16 : 0xffeae6d7, row, row+w); continue; }
+      sky = (255<<24)|(b<<16)|(g<<8)|r; far = true; }
+    else if (eyeH/m > 260){ sky = night ? 0xff2a1e16 : 0xffeae6d7; far = true; }
+    // rays that never reach flat ground nearby (sky and haze rows) can still hit the raised slope ramp,
+    // e.g. when the car is on the slope and the nose points up. Trace them to a far point instead of skipping them.
+    // an upward ray is already too high once it reaches the ramp's nearest point: nothing to hit
+    if (far && (!rv || (m < 0 && eyeH - m*Dmin > R.H))){ buf.fill(sky, row, row+w); continue; }
+    const d = far ? 260 : eyeH/m, zE = far ? eyeH - m*d : 0;
     const k = d/f, sx = rx*k, sy = ry*k;
     let wx = ex + fx*d - sx*(w/2 - 0.5), wy = ey + fy*d - sy*(w/2 - 0.5);
-    const fg = d > 80 ? Math.min(0.75,(d-80)/240) : 0;
+    const fg = !far && d > 80 ? Math.min(0.75,(d-80)/240) : 0;
     // pick texture detail by how many texels one screen pixel covers along this row and into the distance
     const step = Math.max(k, d*k/Math.max(0.05, eyeH))*TX;
     const lv = step > 6 ? 3 : step > 3 ? 2 : step > 1.5 ? 1 : 0, Lt = TEXL[lv], T = Lt.d, TW = Lt.w, TH = Lt.h, TS = Lt.s;
@@ -2914,20 +2964,23 @@ function castView(B, ex, ey, eyeH, hd, f, hz, flip, hl){
       // does this ray hit the raised slope ramp before it reaches flat ground?
       if (!(Math.min(ex,wx) > R.x1 || Math.max(ex,wx) < R.x0 || Math.max(ue, R.yb - wy) < 0)){
         const up = R.yb - wy; let tb = 1;
-        const d1 = eyeH + R.g*(up - ue);
+        const d1 = eyeH - zE + R.g*(up - ue);
         if (d1 > 1e-6){ const t = (eyeH - R.g*ue)/d1; if (t > 0 && t < tb){ const hx = ex + t*(wx-ex), hy = ey + t*(wy-ey), u = R.yb - hy;
           if (hx >= R.x0 && hx <= R.x1 && u >= 0 && u <= R.Lup){ tb = t; px = hx; py = hy; ramp = 1; } } }
-        const d2 = R.g2*(up - ue) - eyeH;
+        const d2 = R.g2*(up - ue) + zE - eyeH;
         if (Math.abs(d2) > 1e-6){ const t = (A2 - R.g2*ue - eyeH)/d2; if (t > 0 && t < tb){ const hx = ex + t*(wx-ex), hy = ey + t*(wy-ey), u = R.yb - hy;
           if (hx >= R.x0 && hx <= R.x1 && u >= R.Lup && u <= R.Lup + R.Ldn){ tb = t; px = hx; py = hy; ramp = 2; } } }
         // the ramp's concrete side walls
         for (const X of [R.x0, R.x1]){
           if ((ex - X)*(wx - X) >= 0) continue;
           const t = (X - ex)/(wx - ex); if (t <= 0 || t >= tb) continue;
-          const hy = ey + t*(wy-ey), u = R.yb - hy, zr = u <= 0 ? 0 : u <= R.Lup ? R.g*u : u <= R.Lup + R.Ldn ? R.H - R.g2*(u - R.Lup) : 0, zray = eyeH*(1-t);
+          const hy = ey + t*(wy-ey), u = R.yb - hy, zr = u <= 0 ? 0 : u <= R.Lup ? R.g*u : u <= R.Lup + R.Ldn ? R.H - R.g2*(u - R.Lup) : 0, zray = eyeH + t*(zE - eyeH);
           if (zr > 0 && zray >= 0 && zray <= zr){ tb = t; px = X; py = hy; ramp = X === R.x0 ? 3 : 4; }
         }
       }
+      if (far && !ramp){ buf[row+x] = sky; wx += sx; wy += sy; continue; }
+      if (ramp){ B.rd[row+x] = Math.max(0.01, (px-ex)*fx + (py-ey)*fy);
+        if (y !== B.ry1){ if (y < B.ry0) B.ry0 = y; B.ry1 = y; B.rxa[y] = x; } B.rxb[y] = x; }
       if (ramp >= 3){
         const v = ramp === 3 ? 150 : 120; c = (255<<24) | ((v-6)<<16) | (v<<8) | (v+2);
       } else if (ramp){
@@ -2970,7 +3023,7 @@ function drawMirror(name, cx, cy, mw, mh, lx, ly, mhgt, yawOff, fov, bodySide){
   castView(B, p.x, p.y, mhgt + CAMZ, c.th + Math.PI + yawOff, (w/2)/Math.tan(fov/2), Math.round(h*(name==='rear' ? 0.4 : 0.3)), true);
   ctx.save(); rr(cx-mw/2-4, cy-mh/2-4, mw+8, mh+8, 10); ctx.fillStyle = '#15171b'; ctx.fill();
   rr(cx-mw/2, cy-mh/2, mw, mh, 7); ctx.clip(); ctx.drawImage(B.can, Math.round(cx-mw/2), Math.round(cy-mh/2), mw, mh);
-  { const fM = (w/2)/Math.tan(fov/2), hzM = Math.round(h*(name==='rear' ? 0.4 : 0.3)); drawObjects3D({ex:p.x, ey:p.y, ez:mhgt + CAMZ, hd:c.th + Math.PI + yawOff, F:fM*mw/w, ox:cx, oy:cy - mh/2 + hzM*mh/h, flip:true}, false); }
+  { const fM = (w/2)/Math.tan(fov/2), hzM = Math.round(h*(name==='rear' ? 0.4 : 0.3)); drawObjects3D({ex:p.x, ey:p.y, ez:mhgt + CAMZ, hd:c.th + Math.PI + yawOff, F:fM*mw/w, ox:cx, oy:cy - mh/2 + hzM*mh/h, flip:true, rl:{B, x:Math.round(cx-mw/2), y:Math.round(cy-mh/2), w:mw, h:mh}}, false); }
   ctx.fillStyle = '#e9ebee';
   if (bodySide==='left' || bodySide==='right'){
     // the car's own flank, seen from the mirror glass with the same camera as the road (so it fills about a quarter)
@@ -3037,7 +3090,7 @@ function renderDriver(now){
     ctx.globalAlpha = 1;
   }
   // trees, signals, signs, pedestrians and other cars, far to near
-  drawObjects3D({ex:eye.x, ey:eye.y, ez:eyeZ, hd, F, ox:cw/2, oy:HZW, flip:false}, true);
+  drawObjects3D({ex:eye.x, ey:eye.y, ez:eyeZ, hd, F, ox:cw/2, oy:HZW, flip:false, rl:{B:MV, x:0, y:0, w:cw, h:ch}}, true);
   drawBeginnerGround({ex:eye.x, ey:eye.y, ez:eyeZ, hd, F, ox:cw/2, oy:HZW});
   // route line painted on the road ahead
   const remD = legRemaining();
@@ -3292,7 +3345,8 @@ function renderDriver(now){
     const turns = c.steer/MAXS*1.25, q = Math.round(Math.abs(turns)*4)/4, side = turns < 0 ? 'left' : 'right';
     const frac = n => ({0:'',0.25:'¼',0.5:'½',0.75:'¾'})[n%1] ?? '', whole = Math.floor(q);
     const txt = q === 0 ? 'Straight' : Math.abs(c.steer) >= MAXS*0.98 ? `Full lock ${side}` : `${whole ? whole : ''}${frac(q)} turn${q > 1 ? 's' : ''} ${side}`;
-    const fs = Math.max(11, Math.round(wr*0.13)), tw = Math.max(wr*0.9, fs*7.5), ty = wy - wr*1.08 - fs*2.2;   // just above the rim, clear of the stage buttons
+    // inside the wheel, between the gauges and the hub, so it never covers the road through the windscreen
+    const fs = Math.max(11, Math.round(wr*0.11)), tw = Math.max(wr*0.78, fs*7.5), ty = Math.max(cluBottom + fs*0.4, wy - wr*0.46) + fs*0.9;
     ctx.fillStyle = 'rgba(11,12,14,.85)'; rr(wc[0]-tw/2, ty-fs*0.9, tw, fs*2.6, fs*0.4); ctx.fill();
     ctx.font = `700 ${fs}px "Barlow Condensed","Arial Narrow",sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillStyle = q === 0 ? '#3fca8b' : '#eceef1'; ctx.fillText(txt, wc[0], ty);
