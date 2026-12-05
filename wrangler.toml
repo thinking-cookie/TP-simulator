@@ -1,10 +1,18 @@
 # Cloudflare Pages project for the TP Circuit Trainer (feature 001: access control).
 # Never put DEV_MODE or secrets here: [vars] in this file also apply to production.
 # Secrets (SESSION_SECRET, ADMIN_KEY, RESEND_API_KEY) are set in the Cloudflare dashboard.
+# Plain (non-secret) variables live here, because this project is deployed with wrangler.
 # Local runs pass test values on the command line (see package.json "dev" and tests/server.mjs).
 name = "tp-trainer"
 pages_build_output_dir = "dist"
 compatibility_date = "2026-11-01"
+
+[vars]
+MAIL_FROM = "noreply@tp-simulator.app"
+
+# Variables are not inherited by environments, so preview repeats them.
+[env.preview.vars]
+MAIL_FROM = "noreply@tp-simulator.app"
 
 [[d1_databases]]
 binding = "DB"

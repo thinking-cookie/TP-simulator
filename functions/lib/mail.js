@@ -23,11 +23,15 @@ export async function sendSignupEmail(env, to, code, linkSecret, origin) {
     await env.DB.prepare('INSERT INTO dev_mail (email, code, link, at) VALUES (?, ?, ?, ?)').bind(to, code, linkSecret, Date.now()).run();
     return true;
   }
-  if (!env.RESEND_API_KEY || !env.MAIL_FROM) return false;
+  if (!env.RESEND_API_KEY || !env.MAIL_FROM) {
+    console.error('mail: not configured', { hasKey: !!env.RESEND_API_KEY, hasFrom: !!env.MAIL_FROM });
+    return false;
+  }
   const res = await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: { authorization: `Bearer ${env.RESEND_API_KEY}`, 'content-type': 'application/json' },
     body: JSON.stringify({ from: `${FROM_NAME} <${env.MAIL_FROM}>`, to: [to], subject: `${code} is your TP Circuit Trainer code`, html: html(code, link), text: text(code, link) }),
   });
+  if (!res.ok) console.error('mail: Resend refused', res.status, (await res.text()).slice(0, 300));
   return res.ok;
 }

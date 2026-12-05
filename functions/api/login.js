@@ -25,6 +25,10 @@ export async function onRequestPost({ request, env }) {
 
   const cookies = readCookies(request);
   const devId = /^[A-Za-z0-9_-]{16,64}$/.test(cookies[DEVICE] || '') ? cookies[DEVICE] : secret(18);
+  // Sign first: if the server is misconfigured (no SESSION_SECRET), fail before taking up a device slot.
+  let session;
+  try { session = await paidCookie(env, code, devId, tok.expires_at, t); }
+  catch (e) { console.error('login: cannot sign session', e.message); return json({ ok: false, reason: 'busy' }, 503); }
   // One statement: adds this device only while the token has fewer than MAX_DEVICES, so parallel sign-ins can't exceed it.
   await env.DB.prepare(
     `INSERT OR IGNORE INTO token_devices (code, dev_id, added_at)
@@ -34,6 +38,6 @@ export async function onRequestPost({ request, env }) {
 
   return withCookies(json({ ok: true, expires: tok.expires_at }), [
     cookie(DEVICE, devId, { maxAge: 730 * DAY / 1000 }),
-    await paidCookie(env, code, devId, tok.expires_at, t),
+    session,
   ]);
 }

@@ -69,6 +69,17 @@
 (() => {
   const $ = id => document.getElementById(id);
   const fmt = ms => new Date(ms).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  const fmtTime = ms => new Date(ms).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true });
+  // Ready-to-send message for the buyer (owner pastes it into TikTok / WhatsApp).
+  const message = (plan, code, expires) => [
+    `Hi! Thanks for getting the TP Circuit Trainer${plan ? ` (${plan} plan)` : ''}.`, '',
+    `Your access link: ${location.origin}/start?t=${code}`,
+    `Token: ${code} (if the page asks for it)`,
+    `Valid until: ${fmtTime(expires)}`,
+    'Works on up to 2 devices, e.g. your phone and your computer.', '',
+    'All the best for your TP test!',
+  ].join('\n');
+  const copy = (text, btn, done) => navigator.clipboard.writeText(text).then(() => { btn.textContent = done; }).catch(() => {});
   async function api(path, body) {
     try {
       const r = await fetch(path, body === undefined ? { credentials: 'same-origin' } : { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
@@ -87,6 +98,7 @@
       el.innerHTML = `<div class="row"><code></code><span class="tag ${state[0]}">${state[1]}</span><span class="small"></span></div>
         <div class="small"></div>
         <div class="row">
+          <button class="btn ghost" data-a="msg">Copy message</button>
           <button class="btn ghost" data-a="copy">Copy link</button>
           <button class="btn ghost" data-a="extend">+ days</button>
           <button class="btn ghost" data-a="reset">Reset devices</button>
@@ -97,7 +109,8 @@
       el.querySelector('div.small').textContent = `${t.plan} · until ${fmt(t.expires_at)} · issued ${fmt(t.issued_at)}${t.note ? ' · ' + t.note : ''}`;
       el.onclick = async e => {
         const a = e.target.dataset && e.target.dataset.a; if (!a) return;
-        if (a === 'copy') { await navigator.clipboard.writeText(`${location.origin}/start?t=${t.code}`).catch(() => {}); e.target.textContent = 'Copied'; return; }
+        if (a === 'copy') { await copy(`${location.origin}/start?t=${t.code}`, e.target, 'Copied'); return; }
+        if (a === 'msg') { await copy(message(t.plan, t.code, t.expires_at), e.target, 'Message copied'); return; }
         if (a === 'extend') { const d = prompt('Add how many days?', '7'); if (!d) return; await api('/api/admin/extend', { code: t.code, days: Number(d) }); }
         if (a === 'reset' && confirm(`Free both device slots for ${t.code}? Those devices will need to sign in again.`)) await api('/api/admin/reset-devices', { code: t.code });
         if (a === 'revoke' && (t.revoked || confirm(`Turn off ${t.code}? The learner is locked out at once.`))) await api('/api/admin/revoke', { code: t.code, undo: !!t.revoked });
@@ -136,10 +149,11 @@
     const r = await api('/api/admin/issue', { days: Number(o.value), plan: o.dataset.name, note: $('note').value });
     const out = $('issued'); out.hidden = false;
     if (!r.ok) { out.textContent = 'Could not issue: ' + (r.reason || r.status); return; }
-    out.innerHTML = '<b>Token:</b> <code></code><br><b>Valid until:</b> <span></span><br><b>Send this link:</b><br><span class="lnk"></span><div class="row" style="margin-top:8px"><button class="btn">Copy link</button></div>';
-    out.querySelector('code').textContent = r.code; out.querySelector('span').textContent = fmt(r.expires_at);
+    out.innerHTML = '<b>Token:</b> <code></code><br><b>Valid until:</b> <span></span><br><b>Send this link:</b><br><span class="lnk"></span><div class="row" style="margin-top:8px"><button class="btn" data-c="msg">Copy message</button><button class="btn ghost" data-c="link">Copy link</button></div>';
+    out.querySelector('code').textContent = r.code; out.querySelector('span').textContent = fmtTime(r.expires_at);
     out.querySelector('.lnk').textContent = r.link;
-    out.querySelector('button').onclick = e => navigator.clipboard.writeText(r.link).then(() => { e.target.textContent = 'Copied'; }).catch(() => {});
+    out.querySelector('[data-c=msg]').onclick = e => copy(message(o.dataset.name, r.code, r.expires_at), e.target, 'Message copied');
+    out.querySelector('[data-c=link]').onclick = e => copy(r.link, e.target, 'Copied');
     $('note').value = ''; load();
   };
   $('resetTrial').onclick = async () => {
