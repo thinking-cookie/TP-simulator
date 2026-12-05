@@ -154,7 +154,11 @@ ul.check li .tag{font-size:10.5px;color:var(--accent);font-weight:700;letter-spa
 .lock .lhow{color:var(--muted);font-size:13px}
 .lplans{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
 .lplans li{display:flex;justify-content:space-between;gap:10px;background:var(--raise);border:1px solid var(--line);border-radius:6px;padding:8px 10px}
-.lplans b{color:var(--accent)}
+.lplans b{color:var(--accent);white-space:nowrap}
+.lplans li{align-items:center}
+.lplans li.top{border-color:var(--accent)}
+.lplans em{font-style:normal;font-size:11px;font-weight:700;color:#111;background:var(--accent);border-radius:4px;padding:1px 6px;margin-left:4px;vertical-align:1px}
+.lplans small{display:block;font-size:12px;opacity:.75;margin-top:2px}
 .lrow{display:flex;flex-direction:column;gap:8px}
 .lock .btn{font-size:18px;padding:10px 12px;text-align:center;text-decoration:none}
 .player{font-size:12px;color:var(--muted)} .player b{color:var(--fg)}
@@ -464,7 +468,10 @@ window.TP_TEST = (() => { try { return new URLSearchParams(location.search).get(
       const ul = $('lockPlans'); ul.textContent = '';
       for (const pl of p.plans || []) {
         const li = document.createElement('li'), a = document.createElement('span'), b = document.createElement('b');
-        a.textContent = pl.name; b.textContent = pl.price; li.append(a, b); ul.append(li);
+        a.textContent = pl.name; b.textContent = pl.price;
+        if (pl.badge) { const t = document.createElement('em'); t.textContent = pl.badge; a.append(' ', t); li.className = 'top'; }
+        if (pl.note) { const n = document.createElement('small'); n.textContent = pl.note; a.append(n); }
+        li.append(a, b); ul.append(li);
       }
       if (p.howToBuy) { $('lockHow').textContent = p.howToBuy.text; $('lockBuy').href = p.howToBuy.url; }
     }).catch(() => {});

@@ -22,7 +22,7 @@ Small, ordered steps. Each one leaves the game working. `[P]` marks a task that 
 - [x] T010 **[Owner]** Buy the domain (Cloudflare Registrar) so it is managed in Cloudflare. Done 2026-12-04: `tp-simulator.app`, registered at Cloudflare, Cloudflare nameservers.
 - [x] T011 **[Owner]** (Done 2026-12-04: tp-simulator.app verified, API key kept by the owner. Free-plan email limits still to note.) Create a Resend account; add the domain and its DNS records (SPF, DKIM); create an API key. Check the free plan's daily email limit and note it in `plan.md`.
 - [x] T012 **[Owner]** (Progress 2026-12-04: wrangler logged in; D1 `tp-trainer` (production) and `tp-trainer-preview` (preview deployments) created in APAC with the schema; ids in `wrangler.toml`. Branch pushed; Pages project `tp-trainer` created and deployed with wrangler (no Git connection): preview https://feat-001-subscription-access.tp-trainer.pages.dev. Preview secrets set in the dashboard, `MAIL_FROM` in `wrangler.toml` [vars]; 2026-12-05 test send through Resend OK.) Create the Cloudflare Pages project connected to the GitHub repo (production branch `main`, no custom domain yet). Build command `npm run build:site`, output folder `dist`. Create the D1 database (`npx wrangler d1 create tp-trainer`), put its id in `wrangler.toml`, apply `schema.sql` with `--remote`. Set `SESSION_SECRET`, `ADMIN_KEY`, `RESEND_API_KEY` (secrets) and `MAIL_FROM` (e.g. `noreply@<domain>`) for Preview. Check the D1 and Workers free limits and note them in `plan.md`.
-- [ ] T012a **[Owner]** Set the real plan prices (and names/days if different) in `functions/lib/plans.js`; they show as `S$X` now.
+- [x] T012a **[Owner]** (2026-12-05: S$9.90 / S$19.90 / S$39.90, with "Most popular" and "Best value" badges and the weekly price.) Set the real plan prices (and names/days if different) in `functions/lib/plans.js`; they show as `S$X` now.
 - [x] T013a Branch `feat/001-subscription-access` created from `main` (2026-12-04).
 - [x] T013 `package.json`: add `wrangler` (dev), scripts `check:server` and `build:site`. `.gitignore`: `.wrangler/`, `dist/`.
 - [x] T014 `schema.sql` with tables `trials`, `codes`, `tokens`, `token_devices`, `rate_limits`. `wrangler.toml`: D1 binding `DB`, dev vars `DEV_MODE=1`.
@@ -90,7 +90,7 @@ Small, ordered steps. Each one leaves the game working. `[P]` marks a task that 
 
 ## Phase 1: CI and preview test
 - [x] T050 `.github/workflows/checks.yml`: also run `npm run check:server`.
-- [ ] T051 **[Owner]** (Progress 2026-12-05: free trial works on phone and Windows; /admin sign-in OK. Still to report: token on 2 devices + 3rd refused, inbox vs spam.) Push the branch. On the Cloudflare preview URL, issue a test token in `/admin`, then test on a real phone (AC1a, AC17):
+- [x] T051 **[Owner]** (Progress 2026-12-05: free trial works on phone and Windows; /admin sign-in OK. Device limit confirmed on the preview by a 3-session test (2 signed in, 3rd refused). 2026-12-05 owner: code email lands in the Gmail inbox (not spam); token refused on a 3rd device (private window).) Push the branch. On the Cloudflare preview URL, issue a test token in `/admin`, then test on a real phone (AC1a, AC17):
   - sign up and type the code from inside TikTok's in-app browser (open the preview link from a TikTok DM);
   - receive the email in Gmail and in Outlook, and check spam;
   - use the 10 drives; see the lock;

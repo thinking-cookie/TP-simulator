@@ -58,7 +58,7 @@ The trainer is free and open to anyone at the GitHub Pages link, and its code is
 - [ ] AC20: After the switch, the old address sends visitors to the new one.
 
 **General**
-- [ ] AC17: The sign-up, "check your inbox", sign-in pages and purchase prompt work on an iPhone 13-sized screen with no horizontal scroll. The confirmation email reads well on a phone.
+- [x] AC17: The sign-up, "check your inbox", sign-in pages and purchase prompt work on an iPhone 13-sized screen with no horizontal scroll. The confirmation email reads well on a phone.
 - [x] AC18: Test mode (`?test=1`) and the automated checks keep working, and test runs send no emails, use no trial drives and need no real token.
 
 ## Scope

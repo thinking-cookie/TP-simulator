@@ -304,7 +304,10 @@ try {
         .catch(async () => { throw new Error(`status line: "${await page.textContent('#playerLine')}", hidden ${await page.evaluate(() => document.getElementById('playerLine').hidden)}, errors: ${errors.join(' | ')}`); });
       // First start used 1; 9 restarts use the rest (all allowed); the 10th restart is the 11th drive: locked.
       for (let i = 0; i < 9; i++) { await page.click('#restart'); await page.waitForTimeout(150); }
-      expect(/0 drives left/.test(await page.textContent('#playerLine')) && await page.evaluate(() => document.getElementById('lock').hidden), 'after 10 drives: line should say 0 left, lock still closed');
+      // Wait for the last server answer (slow CI machines need more than the 150 ms pauses above).
+      await page.waitForFunction(() => /0 drives left/.test(document.getElementById('playerLine').textContent), null, { timeout: 5000 })
+        .catch(async () => { throw new Error(`after 10 drives the line says "${await page.textContent('#playerLine')}", expected 0 left`); });
+      expect(await page.evaluate(() => document.getElementById('lock').hidden), 'after 10 drives: lock should still be closed');
       await page.click('#restart');
       await page.waitForFunction(() => !document.getElementById('lock').hidden, null, { timeout: 5000 });
       const lockText = await page.textContent('#lock');

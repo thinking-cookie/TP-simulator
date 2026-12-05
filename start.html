@@ -30,7 +30,11 @@
   .err{color:#ff8a8a;font-size:14px;margin:0;min-height:0}
   .plans{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
   .plans li{display:flex;justify-content:space-between;gap:10px;background:var(--raise);border:1px solid var(--line);border-radius:8px;padding:9px 12px}
-  .plans b{color:var(--accent)}
+  .plans b{color:var(--accent);white-space:nowrap}
+  .plans li{align-items:center}
+  .plans li.top{border-color:var(--accent)}
+  .plans em{font-style:normal;font-size:11px;font-weight:700;color:#111;background:var(--accent);border-radius:4px;padding:1px 6px;margin-left:4px;vertical-align:1px}
+  .plans small{display:block;font-size:12px;color:var(--muted, #9aa3ad);margin-top:2px}
   a{color:var(--sky)}
   h2{font-size:17px;margin:0}
   [hidden]{display:none!important}
@@ -192,7 +196,10 @@
       const ul = $('plans'); ul.textContent = '';
       for (const pl of p.plans || []) {
         const li = document.createElement('li'), a = document.createElement('span'), b = document.createElement('b');
-        a.textContent = pl.name; b.textContent = pl.price; li.append(a, b); ul.append(li);
+        a.textContent = pl.name; b.textContent = pl.price;
+        if (pl.badge) { const t = document.createElement('em'); t.textContent = pl.badge; a.append(' ', t); li.className = 'top'; }
+        if (pl.note) { const n = document.createElement('small'); n.textContent = pl.note; a.append(n); }
+        li.append(a, b); ul.append(li);
       }
       if (p.howToBuy) { $('howToBuy').textContent = p.howToBuy.text; $('buyLink').href = p.howToBuy.url; }
     }).catch(() => {});
