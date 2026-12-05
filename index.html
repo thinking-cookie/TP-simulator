@@ -2893,18 +2893,33 @@ function heightAt(x, y){
   if (u <= R.Lup + R.Ldn) return R.H - R.g2*(u - R.Lup);
   return 0;
 }
+// cheap test: is any part of the ramp within 260 m in front of the eye? (sky rows skip the per-pixel trace when not)
+function rampVisible(ex, ey, hd, R){
+  const fx = Math.cos(hd), fy = Math.sin(hd);
+  if (ex > R.x0 - 3 && ex < R.x1 + 3 && ey < R.yb + 3 && ey > R.yb - R.Lup - R.Ldn - 3) return true;
+  for (const [x, y] of [[R.x0, R.yb], [R.x1, R.yb], [R.x0, R.yb - R.Lup - R.Ldn], [R.x1, R.yb - R.Lup - R.Ldn]]){
+    const dx = x - ex, dy = y - ey; if (dx*fx + dy*fy > -2 && Math.hypot(dx, dy) < 260) return true;
+  }
+  return false;
+}
 function castView(B, ex, ey, eyeH, hd, f, hz, flip, hl){
   const R = rampInfo(), ue = R.yb - ey, A2 = R.H + R.g2*R.Lup;
   const {buf,w,h} = B, fx = Math.cos(hd), fy = Math.sin(hd), rx = -fy*(flip?-1:1), ry = fx*(flip?-1:1);
   for (let y=0;y<h;y++){
     const row = y*w;
+    // m: how far this row's ray drops per metre ahead (negative = it points upward, above the flat horizon)
+    const m = (y - hz + 0.5)/f;
+    let sky = 0, far = false;
     if (y < hz){ const t = y/Math.max(1,hz); const r = night ? (6+22*t)|0 : (127+(223-127)*t)|0, g = night ? (10+26*t)|0 : (191+(238-191)*t)|0, b = night ? (26+40*t)|0 : (232+(245-232)*t)|0;
-      buf.fill((255<<24)|(b<<16)|(g<<8)|r, row, row+w); continue; }
-    const d = eyeH*f/(y - hz + 0.5);
-    if (d > 260){ buf.fill(night ? 0xff2a1e16 : 0xffeae6d7, row, row+w); continue; }
+      sky = (255<<24)|(b<<16)|(g<<8)|r; far = true; }
+    else if (eyeH/m > 260){ sky = night ? 0xff2a1e16 : 0xffeae6d7; far = true; }
+    // rays that never reach flat ground nearby (sky and haze rows) can still hit the raised slope ramp,
+    // e.g. when the car is on the slope and the nose points up. Trace them to a far point instead of skipping them.
+    if (far && (R.H <= 0 || !rampVisible(ex, ey, hd, R))){ buf.fill(sky, row, row+w); continue; }
+    const d = far ? 260 : eyeH/m, zE = far ? eyeH - m*d : 0;
     const k = d/f, sx = rx*k, sy = ry*k;
     let wx = ex + fx*d - sx*(w/2 - 0.5), wy = ey + fy*d - sy*(w/2 - 0.5);
-    const fg = d > 80 ? Math.min(0.75,(d-80)/240) : 0;
+    const fg = !far && d > 80 ? Math.min(0.75,(d-80)/240) : 0;
     // pick texture detail by how many texels one screen pixel covers along this row and into the distance
     const step = Math.max(k, d*k/Math.max(0.05, eyeH))*TX;
     const lv = step > 6 ? 3 : step > 3 ? 2 : step > 1.5 ? 1 : 0, Lt = TEXL[lv], T = Lt.d, TW = Lt.w, TH = Lt.h, TS = Lt.s;
@@ -2914,20 +2929,21 @@ function castView(B, ex, ey, eyeH, hd, f, hz, flip, hl){
       // does this ray hit the raised slope ramp before it reaches flat ground?
       if (!(Math.min(ex,wx) > R.x1 || Math.max(ex,wx) < R.x0 || Math.max(ue, R.yb - wy) < 0)){
         const up = R.yb - wy; let tb = 1;
-        const d1 = eyeH + R.g*(up - ue);
+        const d1 = eyeH - zE + R.g*(up - ue);
         if (d1 > 1e-6){ const t = (eyeH - R.g*ue)/d1; if (t > 0 && t < tb){ const hx = ex + t*(wx-ex), hy = ey + t*(wy-ey), u = R.yb - hy;
           if (hx >= R.x0 && hx <= R.x1 && u >= 0 && u <= R.Lup){ tb = t; px = hx; py = hy; ramp = 1; } } }
-        const d2 = R.g2*(up - ue) - eyeH;
+        const d2 = R.g2*(up - ue) + zE - eyeH;
         if (Math.abs(d2) > 1e-6){ const t = (A2 - R.g2*ue - eyeH)/d2; if (t > 0 && t < tb){ const hx = ex + t*(wx-ex), hy = ey + t*(wy-ey), u = R.yb - hy;
           if (hx >= R.x0 && hx <= R.x1 && u >= R.Lup && u <= R.Lup + R.Ldn){ tb = t; px = hx; py = hy; ramp = 2; } } }
         // the ramp's concrete side walls
         for (const X of [R.x0, R.x1]){
           if ((ex - X)*(wx - X) >= 0) continue;
           const t = (X - ex)/(wx - ex); if (t <= 0 || t >= tb) continue;
-          const hy = ey + t*(wy-ey), u = R.yb - hy, zr = u <= 0 ? 0 : u <= R.Lup ? R.g*u : u <= R.Lup + R.Ldn ? R.H - R.g2*(u - R.Lup) : 0, zray = eyeH*(1-t);
+          const hy = ey + t*(wy-ey), u = R.yb - hy, zr = u <= 0 ? 0 : u <= R.Lup ? R.g*u : u <= R.Lup + R.Ldn ? R.H - R.g2*(u - R.Lup) : 0, zray = eyeH + t*(zE - eyeH);
           if (zr > 0 && zray >= 0 && zray <= zr){ tb = t; px = X; py = hy; ramp = X === R.x0 ? 3 : 4; }
         }
       }
+      if (far && !ramp){ buf[row+x] = sky; wx += sx; wy += sy; continue; }
       if (ramp >= 3){
         const v = ramp === 3 ? 150 : 120; c = (255<<24) | ((v-6)<<16) | (v<<8) | (v+2);
       } else if (ramp){

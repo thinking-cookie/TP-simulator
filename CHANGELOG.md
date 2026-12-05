@@ -2,6 +2,9 @@
 
 ## 2026-12-05
 
+**Fix: road disappearing on the slope (driver's seat view)**
+- Driving up the slope, the road ahead was drawn as sky. The view tilts up with the car, and the strip of road just above the tilted horizon was skipped. It now shows the slope surface up to the crest
+
 **Steering wheel and pedals (any brand)**
 - New 🎮 Wheel button: plug in a wheel and pedals, move each control when asked, and you're set up. Works with Logitech, Thrustmaster, Fanatec, Moza and others, with no brand-specific setup
 - Steering and pedals are analogue, so light pressure gives gentle speed. Gears, signals, blind-spot checks and the handbrake can be put on wheel buttons
