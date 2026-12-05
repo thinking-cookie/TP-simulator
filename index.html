@@ -494,6 +494,16 @@ window.TP_TEST = (() => { try { return new URLSearchParams(location.search).get(
   // Keep typing in the name box away from the driving controls.
   ['keydown','keyup'].forEach(t => gate.addEventListener(t, e => e.stopPropagation()));
 
+  // Vulgar words. BAD_WORDS must match a whole word ("Dickson", "Scunthorpe" stay allowed).
+  // BAD_PARTS are caught anywhere, even with spaces removed ("f u c k", "fuckface").
+  const BAD_WORDS = ['shit','cunt','bitch','bastard','asshole','arse','slut','whore','cock','pussy','wanker','twat','dildo','penis','vagina','porn','sex','rape','nazi',
+                     'cb','ccb','knn','lj','kns','nbcb','pkm'];
+  const BAD_PARTS = ['fuck','nigger','nigga','motherf','pukimak','kanina','chibai','cheebye','lanjiao','nabei','kaninabu'];
+  function rude(n){
+    const low = n.toLowerCase(), squashed = low.replace(/ /g,'');
+    return low.split(' ').some(w => BAD_WORDS.includes(w)) || BAD_PARTS.some(p => squashed.includes(p));
+  }
+
   function showLine(n){ nameEl.textContent = n; line.hidden = !n; }
   function open(){ gate.hidden = false; input.value = saved; err.textContent = ''; setTimeout(() => input.focus(), 30); }
   function close(){ gate.hidden = true; const cv = document.getElementById('cv'); if (cv) cv.focus(); }
@@ -515,12 +525,16 @@ window.TP_TEST = (() => { try { return new URLSearchParams(location.search).get(
     e.preventDefault();
     const name = input.value.replace(/\s+/g,' ').trim();
     if (name.length < 2){ err.textContent = 'Please enter at least 2 letters.'; input.focus(); return; }
+    // Letters from any language (incl. Chinese, Tamil, Malay accents) and spaces only. No numbers, symbols or emoji.
+    if (!/^[\p{L}\p{M} ]+$/u.test(name)){ err.textContent = 'Please use letters and spaces only. No numbers or symbols.'; input.focus(); return; }
+    if (rude(name)){ err.textContent = 'Please use your real name.'; input.focus(); return; }
     btn.disabled = true; btn.textContent = 'Saving…';
     await Promise.race([send(name), new Promise(r => setTimeout(r, 2500))]);
     saved = name; try { localStorage.setItem(KEY, name); } catch(e) {}
     btn.disabled = false; btn.textContent = 'Save & play';
     showLine(name); close();
   });
+  input.addEventListener('input', () => { err.textContent = ''; });   // clear the error once they start fixing it
   document.getElementById('playerChange').addEventListener('click', open);
 
   if (saved) showLine(saved); else if (!window.TP_TEST) open();   // test mode: no name box, nothing sent to the Form
