@@ -25,7 +25,7 @@ const expect = (cond, msg) => { if (!cond) throw new Error(msg); };
 sh('node scripts/build-site.mjs');
 sh(`npx wrangler d1 execute tp-trainer --local --persist-to "${state}" --file=schema.sql`);
 const server = spawn(`npx wrangler pages dev dist --port ${PORT} --ip 127.0.0.1 --persist-to "${state}"`
-  + ` --binding DEV_MODE=1 --binding SESSION_SECRET=test-session-secret --binding ADMIN_KEY=${ADMIN_KEY}`
+  + ` --binding DEV_MODE=1 --binding SESSION_SECRET=test-session-secret --binding ADMIN_KEY=${ADMIN_KEY} --binding SHOW_PLANS=1`
   + ' --show-interactive-dev-session=false',
   { cwd: root, shell: true, stdio: ['ignore', 'pipe', 'pipe'] });
 let serverLog = '';
