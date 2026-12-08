@@ -1,25 +1,30 @@
-# Runs the automated browser checks (tests/checks.mjs) on every pull request and on main.
+# Runs the automated checks on every pull request, on main and on feature branches:
+#   tests/checks.mjs  - browser checks of the game (index.html opened as a file, test mode)
+#   tests/server.mjs  - access server checks (wrangler pages dev on a fresh local D1, DEV_MODE)
 name: Checks
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, 'feat/**']
 permissions:
   contents: read
 jobs:
   browser-checks:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium
-      - name: Run checks
+      - name: Run browser checks
         run: npm run check
+      - name: Run server checks
+        if: always()
+        run: npm run check:server
       - name: Keep screenshots
         if: always()
         uses: actions/upload-artifact@v4
