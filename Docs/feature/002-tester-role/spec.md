@@ -22,19 +22,19 @@ The owner wants trusted people to test the trainer before and after launch. Toda
 
 ## Acceptance criteria
 **Tester access**
-- [ ] AC1: The owner can issue a **tester** token in the owner page (choosing how many days), shown as "Tester" in the token list, with the same Copy message / Copy link, extend, reset devices and turn off as other tokens. A tester token works on up to 5 devices.
-- [ ] AC2: Given a tester signed in with a valid tester token, when they play, then there is no drive limit and the status line shows "Tester · until <date>". Turned-off or expired tester tokens lock like paid ones. Testers cannot open the owner page.
+- [x] AC1: The owner can issue a **tester** token in the owner page (choosing how many days), shown as "Tester" in the token list, with the same Copy message / Copy link, extend, reset devices and turn off as other tokens. A tester token works on up to 5 devices.
+- [x] AC2: Given a tester signed in with a valid tester token, when they play, then there is no drive limit and the status line shows "Tester · until <date>". Turned-off or expired tester tokens lock like paid ones. Testers cannot open the owner page.
 
 **Comments**
-- [ ] AC3: Given a tester in the game, then a comment button is visible (only to testers). Pressing it pauses the game and asks them to tap the spot with the problem; Esc or Cancel leaves without saving.
-- [ ] AC4: Given the tester taps a spot (on the driving view or anywhere in the side panel), then a numbered pin appears there with a box to describe the issue; Send saves it and play can resume from where it paused.
-- [ ] AC5: Each comment saves, without the tester typing it: a screenshot of the driving view with the pin marked (when the tap was on it), what was tapped (e.g. the Restart button) and what the side panel showed, the game situation (map, course and checkpoint, settings, gearbox, car speed and position, demerits so far), the device, browser and screen size, the tester's token label and the time.
-- [ ] AC6: An "All comments" panel in the game lists the tester's own comments, newest first, with their status (Open, Fixed, Won't fix) and any reply from the owner; a new reply is marked until opened.
-- [ ] AC7: The owner page lists all tester comments, newest first and filterable by status, each with its screenshot and pin, the comment, the saved details and the tester's note/label. The owner can set the status and write a reply the tester sees.
+- [x] AC3: Given a tester in the game, then a comment button is visible (only to testers). Pressing it pauses the game and asks them to tap the spot with the problem; Esc or Cancel leaves without saving.
+- [x] AC4: Given the tester taps a spot (on the driving view or anywhere in the side panel), then a numbered pin appears there with a box to describe the issue; Send saves it and play can resume from where it paused.
+- [x] AC5: Each comment saves, without the tester typing it: a screenshot of the driving view with the pin marked (when the tap was on it), what was tapped (e.g. the Restart button) and what the side panel showed, the game situation (map, course and checkpoint, settings, gearbox, car speed and position, demerits so far), the device, browser and screen size, the tester's token label and the time.
+- [x] AC6: An "All comments" panel in the game lists the tester's own comments, newest first, with their status (Open, Fixed, Won't fix) and any reply from the owner; a new reply is marked until opened.
+- [x] AC7: The owner page lists all tester comments, newest first and filterable by status, each with its screenshot and pin, the comment, the saved details and the tester's note/label. The owner can set the status and write a reply the tester sees.
 
 **General**
 - [ ] AC8: The comment button, pin box and comments panel work by tap on an iPhone 13-sized screen with no horizontal scroll, and the pin box is not hidden by the on-screen keyboard.
-- [ ] AC9: Learners (trial and paid) never see the comment tool, and test mode and the automated checks keep working with no comments sent.
+- [x] AC9: Learners (trial and paid) never see the comment tool, and test mode and the automated checks keep working with no comments sent.
 
 ## Scope
 **In:** tester tokens (issue, list tag, 5 devices, no drive limit), the in-game comment tool (button, pointing, pin, comment box, screenshot, game details), the tester's comments panel with status and replies, the owner's comments section with status and reply.

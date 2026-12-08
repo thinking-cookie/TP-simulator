@@ -39,9 +39,10 @@ Script blocks, in order:
    - **Test mode hooks** (`window.__tp`, only with `?test=1`): `state/info/press/release/step/restart/jumpTo/place/loadMap/setPenalties/setTraffic/setGearbox/demerit`. Setting `__tp.manual = true` stops the frame loop so only `step()` advances time (deterministic). Checks rely on these; keep them working when changing internals, and keep them absent without `?test=1`.
 5. **Controls tutorial** popup (`#tut`).
 6. **Feedback popup** (`window.tpFeedback`) — forced open from the 2nd restart until sent once; no close button by design.
-7. **Session tracker** (`window.tpTrack`) — sends per-course retries/fails/time to the same Google Form on tab hide/leave.
+7. **Tester comments** (`window.tpComments`, feature 002) — built only when `tpAccess.state().tester`: 💬 button, pointing layer, pin + comment box, screenshot of `#cv` with the pin, "All comments" panel. Uses `window.tpSnap()` (engine, read-only game situation, exists in every mode). Test mode: `?test=1&tester=1` gives a tester stub; comments go to `tpComments._sent`, the list comes from `tpComments._stubList`.
+8. **Session tracker** (`window.tpTrack`) — sends per-course retries/fails/time to the same Google Form on tab hide/leave.
 
-Modal popups (lock, tutorial, feedback) pause the game via `tutOpen()` and must stop key events reaching the car.
+Modal popups (lock, tutorial, feedback, wheel setup, tester comment tool) pause the game via `tutOpen()` and must stop key events reaching the car.
 
 Persistent settings use `localStorage` keys prefixed `tp-` (`tp-map`, `tp-penalties`, `tp-night`, `tp-traffic`, `tp-gearbox`, `tp-beginner`, `tp-tut-hide`, `tp-restarts`, `tp-fb-done`, `tp-notice-seen`) plus `sfx-muted`. `tp-player` (old name box) is no longer read.
 
@@ -54,6 +55,8 @@ Persistent settings use `localStorage` keys prefixed `tp-` (`tp-map`, `tp-penalt
 - `functions/lib/` — `access.js` (sessions, `resolveAccess`), `cookies.js` (HMAC-signed cookies), `util.js` (time, IP, codes), `email.js` (normalising, one trial per mailbox), `disposable.js`, `ratelimit.js`, `mail.js` (Resend), `plans.js` (plan list, prices, trial size, device limit).
 - D1 schema in `schema.sql`. Counting must stay atomic (single `UPDATE … WHERE used < 10`, single `INSERT … SELECT … WHERE count < 2`).
 - Server-side errors never let a trial drive through; paying learners are never blocked by an outage.
+- **Testers (feature 002):** a token with `tokens.kind = 'tester'` is a paid session with `tester: true` (5 devices, label `tester-<id>`). Testers get the in-game comment tool; comments are in the `comments` table (`functions/api/comments*.js`, `functions/api/admin/comments.js`, `comment-shot.js`). Read open ones with `npx wrangler d1 execute tp-trainer --remote --command "SELECT id, created_at, text, target, context FROM comments WHERE status='open' ORDER BY id DESC"`.
+- Schema changes for databases that already exist go in `migrations/NNNN_name.sql` (applied once per database with `wrangler d1 execute … --remote --file=`); `schema.sql` always holds the full schema for new databases. Apply a migration to production **before** deploying code that needs it.
 - Secrets set in Cloudflare, never in the repo: `SESSION_SECRET`, `ADMIN_KEY`, `RESEND_API_KEY`. Plain variables live in `wrangler.toml` (`[vars]` for production, repeated in `[env.preview.vars]`) and take effect on the next deploy: `MAIL_FROM`, and `SHOW_PLANS` (`"0"` hides the plan list and prices from learners; `/admin` still gets them). Never put `DEV_MODE` in `wrangler.toml` (its vars apply to production): it enables test-only headers (`x-test-ip`, `x-test-now-offset`) and `/api/dev/lastmail`.
 
 ## Other folders

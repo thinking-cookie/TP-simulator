@@ -1,4 +1,4 @@
-// GET /api/me → this browser's access: { mode:'trial', left, label } | { mode:'paid', expires, label } | { mode:'none', reason }
+// GET /api/me → this browser's access: { mode:'trial', left, label } | { mode:'paid', expires, label, tester? } | { mode:'none', reason }
 import { json, now } from '../lib/util.js';
 import { readSession, resolveAccess, publicAccess } from '../lib/access.js';
 

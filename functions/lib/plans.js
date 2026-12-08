@@ -21,3 +21,5 @@ export const HOW_TO_BUY_NO_PRICES = {
 
 export const TRIAL_DRIVES = 10;
 export const MAX_DEVICES = 2;
+export const TESTER_DEVICES = 5;   // feature 002: tester tokens
+export const devicesFor = (kind) => kind === 'tester' ? TESTER_DEVICES : MAX_DEVICES;

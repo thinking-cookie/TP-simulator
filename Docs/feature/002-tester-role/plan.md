@@ -85,7 +85,7 @@ Game page parts involved: the **Access** script (from feature 001) for the teste
 
 ## Risks and alternatives
 - **Depends on feature 001:** this branch starts from `feat/001-subscription-access`. If 001 changes before the switch, those changes are merged into this branch. 002 merges after 001.
-- **Storage:** screenshots use D1 space; at about 150 KB each, the 5 GB free tier holds about 30,000. The owner can delete old comments later; not needed now.
+- **Storage:** screenshots use D1 space. A D1 database holds at most 500 MB on the free plan (corrected 2026-12-08; 5 GB is the account total), so at about 150 KB each it holds about 3,000 screenshots, shared with all other data. Fine for a handful of testers; delete old comments' screenshots if it ever grows.
 - **Screenshot coverage:** the screenshot shows the driving view only. Side-panel issues are covered by `target` and the panel text. A full-page capture would need a library such as html2canvas. Rejected: more code to load for a small gain.
 - **Leaked tester token:** someone could use it on up to 5 devices. The owner can turn it off or reset its devices at once.
 - **`window.tpSnap` in production:** it's read-only and exposes only game state, which the player can already see. Accepted.

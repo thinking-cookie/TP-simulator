@@ -33,7 +33,8 @@ CREATE TABLE IF NOT EXISTS tokens (
   issued_at  INTEGER NOT NULL,
   expires_at INTEGER NOT NULL,          -- issued_at + days
   revoked    INTEGER NOT NULL DEFAULT 0,
-  note       TEXT NOT NULL DEFAULT ''   -- owner's label; never sent to players
+  note       TEXT NOT NULL DEFAULT '',  -- owner's label; never sent to players
+  kind       TEXT NOT NULL DEFAULT 'paid' -- 'paid' (learner) or 'tester' (feature 002: 5 devices, comment tool)
 );
 
 -- Devices signed in with a token (at most 2 per token, enforced on insert).
@@ -50,3 +51,22 @@ CREATE TABLE IF NOT EXISTS rate_limits (
   window_start INTEGER NOT NULL,
   count        INTEGER NOT NULL
 );
+
+-- Tester comments (feature 002): a pinned spot, the text, a screenshot and the game situation.
+CREATE TABLE IF NOT EXISTS comments (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  code        TEXT NOT NULL,                 -- tester token
+  created_at  INTEGER NOT NULL,
+  text        TEXT NOT NULL,
+  x           REAL,                          -- tap position as fractions of the window (0–1)
+  y           REAL,
+  target      TEXT NOT NULL DEFAULT '',      -- what was tapped, e.g. "driving view" or "button #restart 'Restart'"
+  context     TEXT NOT NULL DEFAULT '{}',    -- JSON: map, course, settings, car, demerits, panel text, device
+  shot        TEXT,                          -- JPEG data URL of the driving view with the pin, or NULL
+  status      TEXT NOT NULL DEFAULT 'open',  -- 'open' | 'fixed' | 'wontfix'
+  reply       TEXT NOT NULL DEFAULT '',
+  reply_at    INTEGER,
+  reply_seen  INTEGER NOT NULL DEFAULT 1     -- 0 while the tester hasn't opened a new reply
+);
+CREATE INDEX IF NOT EXISTS comments_by_code ON comments (code, id);
+CREATE INDEX IF NOT EXISTS comments_by_status ON comments (status, id);

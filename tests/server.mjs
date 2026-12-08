@@ -67,6 +67,18 @@ const lastMail = async (email) => (await new Device().get('/api/dev/lastmail?ema
 let emailSeq = 1;
 const freshEmail = () => `learner${Date.now()}${emailSeq++}@example.com`;
 
+// Signs a new device in with a tester token (feature 002).
+async function testerDevice(note = 'tester') {
+  const t = await issueToken(14, note, 'tester'), d = new Device();
+  const r = await d.post('/api/login', { code: t.code });
+  expect(r.status === 200, `tester login: ${r.status} ${r.text}`);
+  return { ...t, dev: d };
+}
+// A small JPEG data URL stands in for a real screenshot.
+const SHOT = 'data:image/jpeg;base64,' + 'A'.repeat(400);
+const comment = (extra = {}) => ({ text: 'Kerb hit with no contact', x: 0.4, y: 0.5, target: 'driving view',
+  context: { map: 'circuit', course: 'S-course', speed: 3.2, demerits: [] }, shot: SHOT, ...extra });
+
 // Signs a device up for the free trial with the 6-digit code. Returns the device.
 async function trialDevice(email, dev = new Device()) {
   const s = await dev.post('/api/signup', { email });
@@ -83,9 +95,9 @@ async function adminDevice() {
   expect(r.status === 200, `admin login: ${r.status} ${r.text}`);
   return a;
 }
-async function issueToken(days = 30, note = 'check') {
+async function issueToken(days = 30, note = 'check', kind) {
   const a = await adminDevice();
-  const r = await a.post('/api/admin/issue', { days, plan: `${days} days`, note });
+  const r = await a.post('/api/admin/issue', { days, plan: `${days} days`, note, ...(kind ? { kind } : {}) });
   expect(r.status === 200 && r.json && r.json.code, `issue: ${r.status} ${r.text}`);
   return { admin: a, ...r.json };
 }
@@ -293,6 +305,99 @@ try {
     expect(r.status === 302 && !r.location.includes('test=1'), `trial ?test=1: ${r.status} → ${r.location}`);
     const t = await issueToken(30), p = new Device(); await p.post('/api/login', { code: t.code });
     expect(isGame(await p.get('/?test=1')), 'paid ?test=1 not served');
+  });
+
+  // ---------- Feature 002: tester tokens (AC1, AC2) ----------
+  await check('tester token: issued with kind tester and listed as one (002 AC1)', async () => {
+    const t = await issueToken(14, 'Ann (tester)', 'tester');
+    expect(t.kind === 'tester', `issue answer: ${JSON.stringify(t)}`);
+    const row = (await t.admin.get('/api/admin/list')).json.tokens.find(x => x.code === t.code);
+    expect(row && row.kind === 'tester' && row.open_comments === 0, `list row: ${JSON.stringify(row)}`);
+    const p = await issueToken(7);
+    expect((await p.admin.get('/api/admin/list')).json.tokens.find(x => x.code === p.code).kind === 'paid', 'a learner token is not kind paid');
+    const bad = await t.admin.post('/api/admin/issue', { days: 7, kind: 'owner' });
+    expect(bad.status === 400, `unknown kind: ${bad.status}`);
+  });
+  await check('tester token works on 5 devices, the 6th is refused (002 AC1)', async () => {
+    const t = await issueToken(14, 'five', 'tester');
+    for (let i = 1; i <= 5; i++) expect((await new Device().post('/api/login', { code: t.code })).status === 200, `device ${i}`);
+    const sixth = await new Device().post('/api/login', { code: t.code });
+    expect(sixth.status === 403 && sixth.json.reason === 'device-limit', `device 6: ${sixth.status} ${sixth.text}`);
+  });
+  await check('tester: no drive limit, "tester" in /api/me, a tester- label (002 AC2)', async () => {
+    const { dev, expires_at } = await testerDevice();
+    expect(isGame(await dev.get('/')), 'game not served');
+    for (let i = 0; i < 20; i++) { const x = await dev.post('/api/drive'); expect(x.json.ok && x.json.tester === true, `drive ${i}: ${x.text}`); }
+    const me = (await dev.get('/api/me')).json;
+    expect(me.mode === 'paid' && me.tester === true && /^tester-[0-9a-z]{6}$/.test(me.label) && me.expires === expires_at, `me: ${JSON.stringify(me)}`);
+    expect(isGame(await dev.get('/?test=1')), 'tester ?test=1 not served');
+  });
+  await check('tester: turned off locks; the owner API refuses a tester (002 AC2)', async () => {
+    const t = await testerDevice();
+    expect((await t.dev.get('/api/admin/list')).status === 401, 'tester got the admin list');
+    expect((await t.dev.get('/api/admin/comments')).status === 401, 'tester got the admin comments');
+    await t.admin.post('/api/admin/revoke', { code: t.code });
+    const g = await t.dev.get('/');
+    expect(g.status === 302 && g.location.includes('r=revoked'), `/ gave ${g.status} → ${g.location}`);
+  });
+
+  // ---------- Feature 002: comments (AC5, AC6, AC7, AC9) ----------
+  await check('comments: a tester can send one; trial, paid and signed-out are refused (002 AC5, AC9)', async () => {
+    const { dev } = await testerDevice();
+    const r = await dev.post('/api/comments', comment());
+    expect(r.status === 200 && r.json.ok && r.json.id > 0, `tester post: ${r.status} ${r.text}`);
+    const trial = await trialDevice(freshEmail());
+    expect((await trial.post('/api/comments', comment())).status === 403, 'trial could comment');
+    const p = await issueToken(7), paid = new Device(); await paid.post('/api/login', { code: p.code });
+    expect((await paid.post('/api/comments', comment())).status === 403, 'paid learner could comment');
+    expect((await paid.get('/api/comments')).status === 403, 'paid learner could list comments');
+    expect((await new Device().post('/api/comments', comment())).status === 403, 'signed-out could comment');
+    const x = await dev.post('/api/comments', comment(), { headers: { origin: 'https://evil.example' } });
+    expect(x.status === 403, `cross-site comment: ${x.status}`);
+  });
+  await check('comments: size limits, and at most 30 an hour (002 AC5)', async () => {
+    const { dev } = await testerDevice();
+    expect((await dev.post('/api/comments', comment({ text: 'x'.repeat(2001) }))).status === 413, 'long text accepted');
+    expect((await dev.post('/api/comments', comment({ shot: 'data:image/jpeg;base64,' + 'A'.repeat(600 * 1024) }))).status === 413, 'big screenshot accepted');
+    expect((await dev.post('/api/comments', comment({ context: { panel: 'x'.repeat(9000) } }))).status === 413, 'big context accepted');
+    expect((await dev.post('/api/comments', comment({ text: '   ' }))).status === 400, 'empty text accepted');
+    expect((await dev.post('/api/comments', comment({ shot: 'data:text/html;base64,AAAA' }))).status === 400, 'non-JPEG shot accepted');
+    expect((await dev.post('/api/comments', comment({ shot: null, x: null, y: null, target: "button #restart 'Restart'" }))).status === 200, 'comment without a shot refused');
+    for (let i = 0; i < 29; i++) expect((await dev.post('/api/comments', comment({ shot: null }))).status === 200, `comment ${i + 2}`);
+    const over = await dev.post('/api/comments', comment({ shot: null }));
+    expect(over.status === 429, `31st: ${over.status} ${over.text}`);
+  });
+  await check('comments: owner lists, filters, sets status and replies; the tester sees the reply unread, then read (002 AC6, AC7)', async () => {
+    const A = await testerDevice('Ann'), B = await testerDevice('Ben');
+    const a1 = (await A.dev.post('/api/comments', comment({ text: 'first' }))).json.id;
+    const a2 = (await A.dev.post('/api/comments', comment({ text: 'second', shot: null }))).json.id;
+    await B.dev.post('/api/comments', comment({ text: 'from B' }));
+    const mine = (await A.dev.get('/api/comments')).json.comments;
+    expect(mine.length === 2 && mine[0].id === a2 && mine[1].id === a1 && mine.every(c => !('shot' in c) && c.status === 'open'), `A's list: ${JSON.stringify(mine)}`);
+    const adm = A.admin;
+    const all = (await adm.get('/api/admin/comments?status=all')).json.comments;
+    const c1 = all.find(c => c.id === a1);
+    expect(c1 && c1.label === 'tester-' + A.id && c1.note === 'Ann' && c1.has_shot === 1 && c1.context.map === 'circuit' && !('shot' in c1), `admin row: ${JSON.stringify(c1)}`);
+    expect(all.findIndex(c => c.id === a2) < all.findIndex(c => c.id === a1), 'admin list not newest first');
+    expect((await adm.get('/api/admin/list')).json.tokens.find(x => x.code === A.code).open_comments === 2, 'open comment count');
+    const shot = await adm.get('/api/admin/comment-shot?id=' + a1);
+    expect(shot.status === 200 && shot.json.shot === SHOT, `shot: ${shot.status}`);
+    const set = await adm.post('/api/admin/comments', { id: a1, status: 'fixed', reply: 'Fixed in the next update' });
+    expect(set.status === 200 && set.json.ok, `set: ${set.status} ${set.text}`);
+    expect((await adm.post('/api/admin/comments', { id: a1, status: 'done' })).status === 400, 'bad status accepted');
+    const fixed = (await adm.get('/api/admin/comments?status=fixed')).json.comments, open = (await adm.get('/api/admin/comments?status=open')).json.comments;
+    expect(fixed.some(c => c.id === a1) && !open.some(c => c.id === a1) && open.some(c => c.id === a2), 'status filter');
+    let c = (await A.dev.get('/api/comments')).json.comments.find(x => x.id === a1);
+    expect(c.status === 'fixed' && c.reply === 'Fixed in the next update' && c.unread === true && c.reply_at > 0, `tester view: ${JSON.stringify(c)}`);
+    expect((await B.dev.post('/api/comments/seen', { id: a1 })).status === 404, "B marked A's reply read");
+    expect((await A.dev.post('/api/comments/seen', { id: a1 })).status === 200, 'seen');
+    c = (await A.dev.get('/api/comments')).json.comments.find(x => x.id === a1);
+    expect(c.unread === false, 'still unread after seen');
+    await adm.post('/api/admin/comments', { id: a1, status: 'fixed', reply: 'Fixed in the next update' });   // same reply: stays read
+    expect((await A.dev.get('/api/comments')).json.comments.find(x => x.id === a1).unread === false, 'saving the same reply made it unread');
+    expect((await new Device().get('/api/admin/comments')).status === 401, 'no admin session: comments listed');
+    const xs = await adm.post('/api/admin/comments', { id: a1, status: 'open' }, { headers: { origin: 'https://evil.example' } });
+    expect(xs.status === 403, `cross-site admin post: ${xs.status}`);
   });
   await check('plans: shown by default (SHOW_PLANS), and always listed for /admin', async () => {
     const p = (await new Device().get('/api/plans')).json;

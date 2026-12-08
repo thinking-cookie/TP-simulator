@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased: testers and in-game comments
+
+For testers and the owner only. Learners see no change.
+
+**Tester access**
+- The owner can issue a tester token from the owner page: Learner or Tester, and how many days
+- A tester plays with no drive limit on up to 5 devices. The side panel says "Tester · until <date>"
+- Tester tokens have a "Tester" tag in the owner's token list and can be extended, reset or turned off like any other
+
+**Comments from inside the game**
+- Testers get a 💬 Comment button. Press it, tap the spot with the problem (on the road or in the side panel), and describe it. The game waits while you do; Esc or Cancel leaves without sending
+- Each comment saves a picture of the driving view with your pin, what you tapped, and the game situation (map, course, settings, speed, faults so far), so you don't have to explain it
+- "All comments" lists your comments with their status (Open, Fixed, Won't fix) and the owner's replies. A red number counts new replies until you open them
+- The owner page has a Tester comments section: filter by status, open a comment to see its picture and details, set the status and reply
+
 ## Unreleased (at the move to tp-simulator.app)
 
 **Notice: the trainer is moving**

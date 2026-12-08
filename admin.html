@@ -25,6 +25,16 @@
   .tag{font-size:12px;border-radius:4px;padding:1px 6px;background:var(--raise);border:1px solid var(--line)}
   .tag.off{border-color:var(--bad);color:#ff8a8a} .tag.on{border-color:var(--ok);color:var(--ok)}
   .small{font-size:13px;color:var(--muted)}
+  .tag.tester{border-color:var(--sky);color:var(--sky)}
+  .seg{display:flex;gap:6px} .seg label{flex:1;display:flex;gap:6px;align-items:center;justify-content:center;background:var(--raise);border:1px solid var(--line);border-radius:8px;padding:9px;color:var(--fg);cursor:pointer}
+  .seg input{width:auto;margin:0} .seg label:has(input:checked){border-color:var(--accent)}
+  .cm{border-top:1px solid var(--line);padding-top:10px;display:flex;flex-direction:column;gap:6px}
+  .cm .txt{white-space:pre-wrap;overflow-wrap:anywhere}
+  .cm details{background:var(--raise);border-radius:8px;padding:8px 10px}
+  .cm summary{cursor:pointer;color:var(--muted);font-size:13px;font-weight:700}
+  .cm img{display:block;width:100%;height:auto;border-radius:6px;margin-top:8px}
+  .cm pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;margin:8px 0 0;color:var(--muted)}
+  textarea{width:100%;font:inherit;font-size:16px;background:var(--raise);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:9px 10px;min-height:64px;resize:vertical}
   [hidden]{display:none!important}
 </style>
 </head>
@@ -41,9 +51,16 @@
   <div id="app" hidden style="display:flex;flex-direction:column;gap:12px">
     <section class="card">
       <h2>Issue a token</h2>
-      <label for="plan">Plan</label>
+      <div class="seg" role="radiogroup" aria-label="Token for">
+        <label><input type="radio" name="kind" value="paid" checked> Learner</label>
+        <label><input type="radio" name="kind" value="tester" id="kindTester"> Tester</label>
+      </div>
+      <p class="small" id="testerHelp" hidden>A tester plays with no limits on up to 5 devices and can send comments from the game (💬). You can turn it off at any time.</p>
+      <label for="plan" id="planL">Plan</label>
       <select id="plan"></select>
-      <label for="note">Note (buyer's name or TikTok handle; only you see this)</label>
+      <label for="days" id="daysL" hidden>Days</label>
+      <input id="days" type="number" min="1" max="366" value="30" hidden>
+      <label for="note" id="noteL">Note (buyer's name or TikTok handle; only you see this)</label>
       <input id="note" maxlength="200">
       <button class="btn" id="issue">Issue token</button>
       <div class="out" id="issued" hidden></div>
@@ -54,6 +71,12 @@
       <p class="small">For a learner whose 10 free drives should be reset.</p>
       <div class="row"><input id="trialEmail" type="email" placeholder="their@email.com" style="flex:1;min-width:180px"><button class="btn ghost" id="resetTrial">Reset trial</button></div>
       <p class="msg" id="trialMsg"></p>
+    </section>
+
+    <section class="card" id="comments">
+      <div class="row" style="justify-content:space-between"><h2>Tester comments</h2>
+        <select id="cmFilter" style="width:auto" aria-label="Show comments"><option value="open">Open</option><option value="fixed">Fixed</option><option value="wontfix">Won't fix</option><option value="all">All</option></select></div>
+      <div id="cmList"></div>
     </section>
 
     <section class="card">
@@ -79,6 +102,16 @@
     'Works on up to 2 devices, e.g. your phone and your computer.', '',
     'All the best for your TP test!',
   ].join('\n');
+  // Message for a tester (feature 002).
+  const testerMessage = (code, expires) => [
+    'Hi! Thanks for helping test the TP Circuit Trainer.', '',
+    `Your tester link: ${location.origin}/start?t=${code}`,
+    `Token: ${code} (if the page asks for it)`,
+    `Valid until: ${fmtTime(expires)}`,
+    'Works on up to 5 devices, with no drive limit.', '',
+    'Found a problem? Press 💬 Comment in the game, tap the spot and describe it. You can see my replies under All comments.',
+  ].join('\n');
+  const msgFor = t => t.kind === 'tester' ? testerMessage(t.code, t.expires_at) : message(t.plan, t.code, t.expires_at);
   const copy = (text, btn, done) => navigator.clipboard.writeText(text).then(() => { btn.textContent = done; }).catch(() => {});
   async function api(path, body) {
     try {
@@ -95,7 +128,7 @@
     for (const t of tokens.filter(t => !f || t.code.toLowerCase().includes(f) || (t.note || '').toLowerCase().includes(f))) {
       const state = t.revoked ? ['off', 'Turned off'] : t.expires_at <= now ? ['off', 'Expired'] : ['on', 'Active'];
       const el = document.createElement('div'); el.className = 'tok';
-      el.innerHTML = `<div class="row"><code></code><span class="tag ${state[0]}">${state[1]}</span><span class="small"></span></div>
+      el.innerHTML = `<div class="row"><code></code>${t.kind === 'tester' ? '<span class="tag tester">Tester</span>' : ''}<span class="tag ${state[0]}">${state[1]}</span><span class="small"></span></div>
         <div class="small"></div>
         <div class="row">
           <button class="btn ghost" data-a="msg">Copy message</button>
@@ -105,15 +138,15 @@
           <button class="btn ${t.revoked ? 'ghost' : 'bad'}" data-a="revoke">${t.revoked ? 'Turn back on' : 'Turn off'}</button>
         </div>`;
       el.querySelector('code').textContent = t.code;
-      el.querySelector('.row .small').textContent = `${t.devices}/2 devices`;
+      el.querySelector('.row .small').textContent = `${t.devices}/${t.kind === 'tester' ? 5 : 2} devices${t.open_comments ? ` · ${t.open_comments} open ${t.open_comments === 1 ? 'comment' : 'comments'}` : ''}`;
       el.querySelector('div.small').textContent = `${t.plan} · until ${fmt(t.expires_at)} · issued ${fmt(t.issued_at)}${t.note ? ' · ' + t.note : ''}`;
       el.onclick = async e => {
         const a = e.target.dataset && e.target.dataset.a; if (!a) return;
         if (a === 'copy') { await copy(`${location.origin}/start?t=${t.code}`, e.target, 'Copied'); return; }
-        if (a === 'msg') { await copy(message(t.plan, t.code, t.expires_at), e.target, 'Message copied'); return; }
+        if (a === 'msg') { await copy(msgFor(t), e.target, 'Message copied'); return; }
         if (a === 'extend') { const d = prompt('Add how many days?', '7'); if (!d) return; await api('/api/admin/extend', { code: t.code, days: Number(d) }); }
-        if (a === 'reset' && confirm(`Free both device slots for ${t.code}? Those devices will need to sign in again.`)) await api('/api/admin/reset-devices', { code: t.code });
-        if (a === 'revoke' && (t.revoked || confirm(`Turn off ${t.code}? The learner is locked out at once.`))) await api('/api/admin/revoke', { code: t.code, undo: !!t.revoked });
+        if (a === 'reset' && confirm(`Free all device slots for ${t.code}? Those devices will need to sign in again.`)) await api('/api/admin/reset-devices', { code: t.code });
+        if (a === 'revoke' && (t.revoked || confirm(`Turn off ${t.code}? They are locked out at once.`))) await api('/api/admin/revoke', { code: t.code, undo: !!t.revoked });
         load();
       };
       box.append(el);
@@ -128,7 +161,7 @@
     tokens = r.tokens || [];
     const tr = r.trials || {};
     $('stats').textContent = `${tr.signups || 0} free sign-ups · ${tr.used_up || 0} used all 10`;
-    render();
+    render(); loadComments();
   }
 
   $('loginForm').onsubmit = async e => {
@@ -144,15 +177,22 @@
     for (const pl of p.plans) { const o = document.createElement('option'); o.value = pl.days; o.textContent = `${pl.name} (${pl.days} days, ${pl.price})`; o.dataset.name = pl.name; $('plan').append(o); }
   }).catch(() => {});
 
+  const isTester = () => $('kindTester').checked;
+  for (const r of document.querySelectorAll('input[name=kind]')) r.onchange = () => {
+    const t = isTester();
+    $('plan').hidden = $('planL').hidden = t; $('days').hidden = $('daysL').hidden = !t; $('testerHelp').hidden = !t;
+    $('noteL').textContent = t ? "Note (tester's name; only you see this)" : "Note (buyer's name or TikTok handle; only you see this)";
+  };
   $('issue').onclick = async () => {
-    const o = $('plan').selectedOptions[0]; if (!o) return;
-    const r = await api('/api/admin/issue', { days: Number(o.value), plan: o.dataset.name, note: $('note').value });
+    const o = $('plan').selectedOptions[0], tester = isTester(); if (!o && !tester) return;
+    const r = await api('/api/admin/issue', tester ? { days: Number($('days').value), plan: 'Tester', note: $('note').value, kind: 'tester' }
+      : { days: Number(o.value), plan: o.dataset.name, note: $('note').value });
     const out = $('issued'); out.hidden = false;
     if (!r.ok) { out.textContent = 'Could not issue: ' + (r.reason || r.status); return; }
     out.innerHTML = '<b>Token:</b> <code></code><br><b>Valid until:</b> <span></span><br><b>Send this link:</b><br><span class="lnk"></span><div class="row" style="margin-top:8px"><button class="btn" data-c="msg">Copy message</button><button class="btn ghost" data-c="link">Copy link</button></div>';
     out.querySelector('code').textContent = r.code; out.querySelector('span').textContent = fmtTime(r.expires_at);
     out.querySelector('.lnk').textContent = r.link;
-    out.querySelector('[data-c=msg]').onclick = e => copy(message(o.dataset.name, r.code, r.expires_at), e.target, 'Message copied');
+    out.querySelector('[data-c=msg]').onclick = e => copy(msgFor(r), e.target, 'Message copied');
     out.querySelector('[data-c=link]').onclick = e => copy(r.link, e.target, 'Copied');
     $('note').value = ''; load();
   };
@@ -160,6 +200,53 @@
     const r = await api('/api/admin/reset-trial', { email: $('trialEmail').value });
     $('trialMsg').textContent = r.ok ? 'Done: 10 free drives given back.' : r.reason === 'unknown' ? 'No free trial found for that email.' : 'Please check the email.';
   };
+
+  // ---- Tester comments (feature 002): newest first; the screenshot loads when a card's details are opened ----
+  const STATUS = { open: 'Open', fixed: 'Fixed', wontfix: "Won't fix" };
+  const details = c => {
+    const k = c.context || {}, { panel, demerits, ...rest } = k, lines = [];
+    lines.push(`Tapped at ${c.x == null ? '—' : Math.round(c.x * 100) + '% across, ' + Math.round(c.y * 100) + '% down'} the window`);
+    for (const [key, v] of Object.entries(rest)) lines.push(`${key}: ${typeof v === 'object' && v !== null ? JSON.stringify(v) : v}`);
+    if (demerits && demerits.length) lines.push('demerits:\n' + demerits.map(d => `  ${d.t}s  +${d.n}  ${d.text}`).join('\n'));
+    if (panel) lines.push('side panel:\n' + panel);
+    return lines.join('\n');
+  };
+  async function loadComments() {
+    const r = await api('/api/admin/comments?status=' + $('cmFilter').value), box = $('cmList');
+    box.textContent = '';
+    for (const c of r.comments || []) {
+      const el = document.createElement('div'); el.className = 'cm'; el.dataset.id = c.id;
+      el.innerHTML = `<div class="row"><b class="who"></b><span class="tag ${c.status === 'open' ? 'off' : 'on'}"></span><span class="small when"></span></div>
+        <div class="txt"></div><div class="small on"></div>
+        <details><summary>Screenshot and details</summary><div class="shot small">${c.has_shot ? 'Loading…' : 'No screenshot (the tap was outside the driving view).'}</div><pre></pre></details>
+        <div class="row"><select class="st" style="width:auto" aria-label="Status">${Object.entries(STATUS).map(([v, n]) => `<option value="${v}">${n}</option>`).join('')}</select></div>
+        <textarea class="rp" maxlength="2000" placeholder="Reply to the tester (they see it under All comments)"></textarea>
+        <div class="row"><button class="btn" data-a="save">Save</button><span class="small saved"></span></div>`;
+      el.querySelector('.who').textContent = (c.label || 'tester') + (c.note ? ' · ' + c.note : '');
+      el.querySelector('.tag').textContent = STATUS[c.status] || c.status;
+      el.querySelector('.when').textContent = fmtTime(c.created_at) + (c.reply && !c.reply_seen ? ' · reply not read yet' : '');
+      el.querySelector('.txt').textContent = c.text;
+      el.querySelector('.on').textContent = 'On: ' + (c.target || '—');
+      el.querySelector('pre').textContent = details(c);
+      el.querySelector('.st').value = c.status;
+      el.querySelector('.rp').value = c.reply || '';
+      const d = el.querySelector('details');
+      d.addEventListener('toggle', async () => {
+        if (!d.open || !c.has_shot || d.dataset.loaded) return;
+        d.dataset.loaded = '1';
+        const s = await api('/api/admin/comment-shot?id=' + c.id), holder = el.querySelector('.shot');
+        if (s.shot) { const img = document.createElement('img'); img.src = s.shot; img.alt = 'Driving view when the comment was sent, with the pin'; holder.replaceWith(img); }
+        else holder.textContent = "Couldn't load the screenshot.";
+      });
+      el.querySelector('[data-a=save]').onclick = async () => {
+        const res = await api('/api/admin/comments', { id: c.id, status: el.querySelector('.st').value, reply: el.querySelector('.rp').value });
+        el.querySelector('.saved').textContent = res.ok ? 'Saved' : 'Could not save: ' + (res.reason || res.status);
+      };
+      box.append(el);
+    }
+    if (!box.children.length) box.innerHTML = '<p class="small">No comments here.</p>';
+  }
+  $('cmFilter').onchange = loadComments;
   load();
 })();
 </script>

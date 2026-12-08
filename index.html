@@ -510,7 +510,7 @@ window.TP_TEST = (() => { try { return new URLSearchParams(location.search).get(
 })();
 </script>
 <script>
-// Access (feature 001): free drives, paid access, the lock screen and the status line.
+// Access (feature 001): free drives, paid access, the lock screen and the status line. Testers (feature 002) are paid with tester: true.
 // On the real site every new drive asks the server (POST /api/drive); the server decides. A refusal opens the lock
 // screen, which pauses the game (tutOpen). No answer at all (no connection) lets the drive go ahead.
 // In test mode, or when index.html is opened as a file, this is a stub: it never calls the server; in test mode it records calls.
@@ -538,8 +538,9 @@ window.TP_TEST = (() => { try { return new URLSearchParams(location.search).get(
     if (!state) { line.hidden = true; return; }
     text.textContent = state.mode === 'trial'
       ? `Free trial · ${state.left} ${state.left === 1 ? 'drive' : 'drives'} left`
-      : `Access until ${fmt(state.expires)}`;
+      : state.tester ? `Tester · until ${fmt(state.expires)}` : `Access until ${fmt(state.expires)}`;
     line.hidden = false;
+    dispatchEvent(new Event('tp-access'));   // the tester comment tool (feature 002) waits for this
   }
   function showLock(reason) {
     const r = REASONS[reason] || REASONS.signin;
@@ -558,7 +559,7 @@ window.TP_TEST = (() => { try { return new URLSearchParams(location.search).get(
     catch (e) { return; }       // no connection: let this drive go ahead
     if (res.ok) {
       if (res.mode === 'trial') setState({ ...state, mode: 'trial', left: res.left });
-      else if (res.mode === 'paid' && res.expires) setState({ ...state, mode: 'paid', expires: res.expires });
+      else if (res.mode === 'paid' && res.expires) setState({ ...state, mode: 'paid', expires: res.expires, tester: !!res.tester });
       return;
     }
     showLock(res.reason);
@@ -572,6 +573,9 @@ window.TP_TEST = (() => { try { return new URLSearchParams(location.search).get(
   const api = { drive, lock: showLock, setState, state: () => state, label: () => (state && state.label) || 'Anonymous' };
   if (window.TP_TEST) api._calls = [];
   window.tpAccess = api;
+  // Test mode only: ?test=1&tester=1 acts as a signed-in tester (feature 002), still without calling the server.
+  if (window.TP_TEST && new URLSearchParams(location.search).get('tester') === '1')
+    setState({ mode: 'paid', tester: true, expires: Date.now() + 14 * 864e5, label: 'tester-test00' });
 
   if (live) {
     fetch('/api/me', { credentials: 'same-origin' }).then(r => r.json()).then(me => {
@@ -1770,6 +1774,16 @@ function restart(full){ if (full !== false) Sfx.play('door-close-1', {volume:.35
 function userRestart(){ if (window.tpTrack) window.tpTrack.retry(); restart(); countDrive('restart'); if (window.tpFeedback) window.tpFeedback.countRestart(); }
 // Read-only view of the game for the session tracker.
 window.tpState = () => { const k = nextTask(); return { map: MAPID, course: k ? NAMES[k] : 'After finishing', running: !!S && S.status === 'run' && !paused }; };
+// Game situation for tester comments (feature 002). Read-only: it copies from S and the settings, and changes nothing.
+window.tpSnap = () => {
+  const k = nextTask(), r1 = v => Math.round(v * 10) / 10, c = S.car;
+  return { map: MAPID, course: k ? NAMES[k] : 'After finishing', practising: S.focusKey ? NAMES[S.focusKey] : null,
+    done: ORDER.filter(x => S.done[x]).map(x => NAMES[x]), status: S.status, paused,
+    penalties, practice: S.practice, traffic: trafficOn, night, beginner, gearbox: MANUAL ? 'manual' : 'auto', view: driverView ? 'driver' : 'top',
+    speed: r1(Math.abs(c.v) * 3.6), gear: c.gear, handbrake: S.hand, signal: S.signal,
+    car: { x: r1(c.x), y: r1(c.y), heading: Math.round(c.th * 180 / Math.PI) }, ...(MANUAL ? { engine: { on: S.eng.on, rpm: Math.round(S.eng.rpm) } } : {}),
+    pts: S.pts, demerits: S.log.slice(-30).map(l => ({ t: r1(l.t), n: l.n, text: String(l.text).slice(0, 160) })), time: r1(S.t) };
+};
 function flash(text, kind='info', dur){ flashes.push({text,kind,t:performance.now(),dur:dur||(kind==='bad'?2200:1800)}); if (flashes.length>3) flashes.shift(); }
 function addDemerit(n, text){
   if (S.status!=='run') return;
@@ -3478,7 +3492,7 @@ function updatePanel(){
 }
 
 // ---------- Loop ----------
-function tutOpen(){ const t = document.getElementById('tut'), g = document.getElementById('lock'), f = document.getElementById('fb'); return (!!t && !t.hidden) || (!!g && !g.hidden) || (!!f && !f.hidden) || Wheel.isOpen(); }   // lock screen, controls, feedback or wheel setup open: game waits
+function tutOpen(){ const t = document.getElementById('tut'), g = document.getElementById('lock'), f = document.getElementById('fb'); return (!!t && !t.hidden) || (!!g && !g.hidden) || (!!f && !f.hidden) || Wheel.isOpen() || (!!window.tpComments && window.tpComments.isOpen()); }   // lock screen, controls, feedback, wheel setup or tester comment tool open: game waits
 // One game tick. The frame loop calls it; test mode calls it directly with a fixed dt.
 function simStep(dt){
   S.t += dt;
@@ -3832,10 +3846,266 @@ window.tpFeedback = (() => {
   // so a reload or closing the controls popup can't skip it.
   function due(){
     if (window.TP_TEST || get(K_DONE, '') === '1' || Number(get(K_N, 0)) < FORCE_AT || !fb.hidden) return;
+    if (window.tpComments && window.tpComments.isOpen()) return;
     const tut = $('tut'), lk = $('lock'); if ((!lk || lk.hidden) && (!tut || tut.hidden)) open();
   }
   setInterval(due, 1000);
   return { countRestart, open, close, realism: REAL_ON, forceAt: FORCE_AT, isOpen: () => !fb.hidden };
+})();
+</script>
+<style>
+/* Tester comments (feature 002): only built for testers. Learners never get these elements. */
+.tcbar{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.tcbar .btn{position:relative}
+.tcn{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 5px;margin-left:6px;border-radius:9px;background:var(--bad);color:#fff;font-size:11px;font-weight:700;line-height:1;box-sizing:border-box}
+.tcpt{position:fixed;inset:0;z-index:70;cursor:crosshair;background:rgba(10,12,15,.18);outline:3px dashed var(--accent);outline-offset:-3px;touch-action:none}
+.tcpt .tch{position:absolute;top:max(10px,env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:10px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 8px 8px 14px;box-shadow:0 8px 30px rgba(0,0,0,.4);width:max-content;max-width:calc(100vw - 20px);box-sizing:border-box;cursor:default;font-size:14px}
+.tcpin{position:absolute;z-index:71;width:26px;height:26px;margin:-13px 0 0 -13px;border-radius:50% 50% 50% 0;background:var(--accent);color:#16181b;font:700 13px/26px var(--body);text-align:center;box-shadow:0 0 0 3px rgba(0,0,0,.45);pointer-events:none}
+.tcbox{position:fixed;z-index:72;width:min(340px,calc(100vw - 24px));box-sizing:border-box;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px;box-shadow:0 20px 60px rgba(0,0,0,.5);display:flex;flex-direction:column;gap:8px}
+.tcbox b{font-family:var(--display);font-size:20px}
+.tcbox small{color:var(--muted);font-size:12px;line-height:1.35;overflow-wrap:anywhere}
+.tcbox textarea{width:100%;box-sizing:border-box;min-height:84px;resize:vertical;background:var(--raise);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:8px;font:15px/1.4 var(--body)}
+.tcbox .tca{display:flex;gap:8px;justify-content:flex-end;align-items:center}
+.tcbox .tce{color:var(--bad);font-size:13px;margin-right:auto}
+.tcl{position:fixed;inset:0;z-index:72;display:grid;place-items:center;background:rgba(10,12,15,.8);padding:16px;box-sizing:border-box}
+.tcl .tw{background:var(--panel);border:1px solid var(--line);border-radius:12px;width:100%;max-width:560px;max-height:100%;overflow:auto;box-sizing:border-box;padding:16px 18px;display:flex;flex-direction:column;gap:10px}
+.tcl .th{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.tcl h2{margin:0;font-family:var(--display);font-size:28px}
+.tcl details{background:var(--raise);border-radius:8px;padding:10px 12px}
+.tcl summary{cursor:pointer;display:flex;gap:8px;align-items:baseline;flex-wrap:wrap;list-style:none}
+.tcl summary::-webkit-details-marker{display:none}
+.tcl summary .tx{flex:1 1 200px;min-width:0;overflow-wrap:anywhere}
+.tcl .st{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;padding:2px 7px;border-radius:5px;background:#2b313a;color:var(--muted)}
+.tcl .st.fixed{background:color-mix(in srgb,var(--ok) 20%,#2b313a);color:var(--ok)}
+.tcl .st.wontfix{background:#2b313a;color:var(--muted)}
+.tcl .st.open{background:color-mix(in srgb,var(--warn) 20%,#2b313a);color:var(--warn)}
+.tcl .new{font-size:11px;font-weight:700;color:#fff;background:var(--bad);border-radius:5px;padding:2px 6px}
+.tcl .rp{margin-top:8px;border-left:3px solid var(--sky);padding-left:10px;overflow-wrap:anywhere}
+.tcl .meta{color:var(--muted);font-size:12px;margin-top:6px;overflow-wrap:anywhere}
+.tcl .empty{color:var(--muted)}
+</style>
+<script>
+// Tester comments (feature 002): testers press 💬, tap the spot with a problem and describe it. Each comment saves a
+// screenshot of the driving view with the pin, what was tapped, and the game situation (tpSnap). Built only for testers
+// (tpAccess.state().tester), so learners never see it. In test mode (?test=1&tester=1) nothing is sent: comments go
+// to tpComments._sent, and the list comes from tpComments._stubList.
+window.tpComments = (() => {
+  const live = !window.TP_TEST && /^https?:$/.test(location.protocol);
+  const MAX_SHOT = 600 * 1024, MAX_CONTEXT = 8 * 1024;
+  const STATUS = { open: 'Open', fixed: 'Fixed', wontfix: "Won't fix" };
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const stopKeys = node => ['keydown', 'keyup'].forEach(t => node.addEventListener(t, e => e.stopPropagation()));
+  let built = false, mode = '', list = [], tap = null, pin = null, layer = null, box = null, panel = null, btnAll = null, lastFocus = null;
+
+  const api = { isOpen: () => !!mode, start, openList, refresh, _sent: window.TP_TEST ? [] : undefined, _stubList: [] };
+
+  function build() {
+    const st = window.tpAccess && window.tpAccess.state();
+    if (built || !st || !st.tester) return;
+    built = true;
+    const bar = el('div', 'tcbar'); bar.id = 'tcBar';
+    const b1 = el('button', 'btn', '💬 Comment'); b1.id = 'tcBtn'; b1.type = 'button'; b1.title = 'Point at a problem and describe it';
+    btnAll = el('button', 'btn ghost', 'All comments'); btnAll.id = 'tcAll'; btnAll.type = 'button';
+    b1.onclick = start; btnAll.onclick = openList;
+    bar.append(b1, btnAll);
+    const head = document.querySelector('aside.panel .card .head');
+    (head ? head.parentNode : document.querySelector('aside.panel')).insertBefore(bar, head ? head.nextSibling : null);
+    refresh();
+  }
+
+  // ---- Pointing: a see-through layer over the whole page; the tap goes to whatever is under it ----
+  function start() {
+    if (mode) return;
+    mode = 'point'; lastFocus = document.activeElement;
+    layer = el('div', 'tcpt'); layer.id = 'tcPoint'; layer.tabIndex = -1;
+    layer.setAttribute('role', 'dialog'); layer.setAttribute('aria-label', 'Tap the spot with the problem');
+    const h = el('div', 'tch'); h.append(el('span', '', 'Tap the spot with the problem · Esc to cancel'));
+    const c = el('button', 'btn ghost', 'Cancel'); c.type = 'button'; c.id = 'tcCancelPoint'; c.onclick = e => { e.stopPropagation(); close(); };
+    h.append(c); h.addEventListener('pointerdown', e => e.stopPropagation());
+    layer.append(h); stopKeys(layer);
+    layer.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+    layer.addEventListener('pointerdown', onTap);
+    document.body.append(layer); layer.focus();
+  }
+  function describe(node) {
+    if (!node) return 'nothing';
+    const cv = document.getElementById('cv'), stage = document.getElementById('stage');
+    if (node === cv || (stage && stage.contains(node) && !node.closest('button,select,input,a'))) return 'driving view';
+    const t = node.closest('button,select,input,textarea,a,label,li,[id]') || node;
+    const text = (t.innerText || t.value || '').replace(/\s+/g, ' ').trim().slice(0, 50);
+    const card = t.closest('.card'), lbl = card && card.querySelector('.lbl');
+    return `${t.tagName.toLowerCase()}${t.id ? ' #' + t.id : ''}${text ? ` '${text}'` : ''}${lbl && !lbl.contains(t) ? ` in '${lbl.textContent.trim()}'` : ''}`;
+  }
+  function onTap(e) {
+    e.preventDefault();
+    layer.style.pointerEvents = 'none';
+    const under = document.elementFromPoint(e.clientX, e.clientY);
+    layer.remove(); layer = null;
+    const cv = document.getElementById('cv'), r = cv.getBoundingClientRect();
+    const onView = e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
+    tap = { cx: e.clientX, cy: e.clientY, x: e.clientX / innerWidth, y: e.clientY / innerHeight, target: describe(under), onView,
+      vx: (e.clientX - r.left) / r.width, vy: (e.clientY - r.top) / r.height, sx: scrollX, sy: scrollY };
+    tap.shot = screenshot();   // taken now, before the comment box covers anything (the box is not on the canvas anyway)
+    tap.context = context();
+    openBox();
+  }
+
+  // ---- Screenshot: the driving view only, scaled to at most 1280 px wide, with the pin when the tap was on it ----
+  function screenshot() {
+    const cv = document.getElementById('cv');
+    for (const [maxW, q] of [[1280, 0.7], [960, 0.55], [640, 0.5]]) {
+      try {
+        const k = Math.min(1, maxW / cv.width), c = document.createElement('canvas');
+        c.width = Math.max(1, Math.round(cv.width * k)); c.height = Math.max(1, Math.round(cv.height * k));
+        const g = c.getContext('2d'); g.drawImage(cv, 0, 0, c.width, c.height);
+        if (tap.onView) drawPin(g, tap.vx * c.width, tap.vy * c.height, Math.max(10, c.width / 80), list.length + 1);
+        const url = c.toDataURL('image/jpeg', q);
+        if (url.startsWith('data:image/jpeg') && url.length <= MAX_SHOT) return url;
+      } catch (err) { return null; }
+    }
+    return null;
+  }
+  function drawPin(g, x, y, r, n) {
+    g.save();
+    g.beginPath(); g.arc(x, y, r * 2.2, 0, Math.PI * 2); g.lineWidth = Math.max(2, r / 3); g.strokeStyle = '#f6c915'; g.stroke();
+    g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fillStyle = '#f6c915'; g.fill(); g.lineWidth = 2; g.strokeStyle = '#16181b'; g.stroke();
+    g.fillStyle = '#16181b'; g.font = `bold ${Math.round(r * 1.1)}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(n), x, y + 1);
+    g.restore();
+  }
+
+  // ---- Game situation, device and side panel text, kept under the server's 8 KB ----
+  function context() {
+    const ctx = Object.assign({}, window.tpSnap ? window.tpSnap() : {});
+    const panel = document.querySelector('aside.panel');
+    ctx.panel = panel ? panel.innerText.replace(/[ \t]+/g, ' ').replace(/\n\s*\n+/g, '\n').trim().slice(0, 2500) : '';
+    ctx.screen = { w: innerWidth, h: innerHeight, dpr: devicePixelRatio || 1 };
+    ctx.ua = navigator.userAgent.slice(0, 300);
+    ctx.label = window.tpAccess ? window.tpAccess.label() : '';
+    ctx.at = new Date().toISOString();
+    const fit = () => JSON.stringify(ctx).length <= MAX_CONTEXT - 200;
+    while (!fit() && ctx.panel.length > 200) ctx.panel = ctx.panel.slice(0, Math.floor(ctx.panel.length * 0.7));
+    while (!fit() && ctx.demerits && ctx.demerits.length) ctx.demerits.shift();
+    return ctx;
+  }
+
+  // ---- The pin and the comment box, kept inside the visible area (also above an on-screen keyboard) ----
+  function openBox() {
+    mode = 'box';
+    const n = list.length + 1;
+    pin = el('div', 'tcpin', String(n)); pin.id = 'tcPin';
+    pin.style.left = (tap.cx + tap.sx) + 'px'; pin.style.top = (tap.cy + tap.sy) + 'px';
+    document.body.append(pin);
+    box = el('form', 'tcbox'); box.id = 'tcBox'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'Comment ' + n);
+    box.append(el('b', '', 'Comment ' + n), el('small', '', 'On: ' + tap.target));
+    const ta = el('textarea'); ta.id = 'tcText'; ta.maxLength = 2000; ta.placeholder = 'What went wrong here? What did you expect?';
+    const err = el('span', 'tce'); err.id = 'tcErr';
+    const cancel = el('button', 'btn ghost', 'Cancel'); cancel.type = 'button'; cancel.id = 'tcCancel'; cancel.onclick = close;
+    const send = el('button', 'btn', 'Send'); send.type = 'submit'; send.id = 'tcSend'; send.disabled = true;
+    ta.addEventListener('input', () => { send.disabled = !ta.value.trim(); err.textContent = ''; });
+    const row = el('div', 'tca'); row.append(err, cancel, send);
+    box.append(ta, row); stopKeys(box);
+    box.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+    box.addEventListener('submit', e => { e.preventDefault(); submit(ta.value, send, err); });
+    document.body.append(box);
+    place();
+    if (window.visualViewport) { visualViewport.addEventListener('resize', place); visualViewport.addEventListener('scroll', place); }
+    addEventListener('resize', place);
+    setTimeout(() => ta.focus(), 30);
+  }
+  function place() {
+    if (!box) return;
+    const vv = window.visualViewport, top0 = vv ? vv.offsetTop : 0, left0 = vv ? vv.offsetLeft : 0;
+    const vw = vv ? vv.width : innerWidth, vh = vv ? vv.height : innerHeight, w = box.offsetWidth, h = box.offsetHeight;
+    const px = tap.cx + tap.sx - scrollX, py = tap.cy + tap.sy - scrollY;   // the pin, in window coordinates now
+    let y = py + 22 + h <= top0 + vh - 8 ? py + 22 : py - 22 - h;   // below the pin, or above it when there's no room
+    let x = px - w / 2;
+    x = Math.max(left0 + 8, Math.min(x, left0 + vw - w - 8));
+    y = Math.max(top0 + 8, Math.min(y, top0 + vh - h - 8));
+    box.style.left = x + 'px'; box.style.top = y + 'px';
+  }
+  async function submit(text, send, err) {
+    text = text.trim(); if (!text) return;
+    const body = { text, x: tap.x, y: tap.y, target: tap.target, context: tap.context, shot: tap.shot };
+    send.disabled = true; send.textContent = 'Sending…';
+    if (!live) { api._sent.push(body); list.unshift({ id: Date.now(), created_at: Date.now(), text, target: tap.target, status: 'open', reply: '', unread: false }); done(); return; }
+    try {
+      const r = await fetch('/api/comments', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+      if (r.ok) { done(); refresh(); return; }
+      err.textContent = r.status === 429 ? "That's 30 comments this hour. Please wait a while."
+        : r.status === 413 ? 'Too long. Please shorten the comment.' : r.status === 403 ? 'Only testers can send comments. Please sign in again.' : "Couldn't send. Please try again.";
+    } catch (e) { err.textContent = "Couldn't send. Check your connection and try again."; }
+    send.disabled = false; send.textContent = 'Send';
+  }
+  function done() { close(); flashSent(); renderBadge(); }
+  function flashSent() {
+    const t = el('div', 'tcbox', 'Comment sent. Thank you!'); t.style.cssText = 'left:50%;top:16px;transform:translateX(-50%);width:auto;padding:10px 16px';
+    t.setAttribute('role', 'status'); document.body.append(t); setTimeout(() => t.remove(), 1800);
+  }
+
+  // ---- All comments: the tester's own, newest first, with status and replies ----
+  async function refresh() {
+    if (!live) { list = api._stubList.slice(); renderBadge(); if (mode === 'list') renderList(); return list; }
+    try {
+      const r = await fetch('/api/comments', { credentials: 'same-origin' });
+      if (r.ok) { list = (await r.json()).comments || []; renderBadge(); if (mode === 'list') renderList(); }
+    } catch (e) {}
+    return list;
+  }
+  function renderBadge() {
+    if (!btnAll) return;
+    const n = list.filter(c => c.unread).length;
+    btnAll.textContent = 'All comments';
+    if (n) { const b = el('span', 'tcn', String(n)); b.id = 'tcUnread'; b.setAttribute('aria-label', n + ' new ' + (n === 1 ? 'reply' : 'replies')); btnAll.append(b); }
+  }
+  function openList() {
+    if (mode) return;
+    mode = 'list'; lastFocus = document.activeElement;
+    panel = el('div', 'tcl'); panel.id = 'tcList'; panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-modal', 'true'); panel.setAttribute('aria-labelledby', 'tcListT');
+    stopKeys(panel);
+    panel.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+    panel.addEventListener('click', e => { if (e.target === panel) close(); });
+    document.body.append(panel);
+    renderList(); refresh();
+  }
+  function renderList() {
+    if (!panel) return;
+    const fmt = ms => new Date(ms).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+    const w = el('div', 'tw'), h = el('div', 'th'), t = el('h2', '', 'Your comments'); t.id = 'tcListT';
+    const x = el('button', 'x', '×'); x.type = 'button'; x.id = 'tcListX'; x.setAttribute('aria-label', 'Close comments'); x.onclick = close;
+    h.append(t, x); w.append(h);
+    if (!list.length) w.append(el('p', 'empty', 'No comments yet. Press 💬 Comment and tap a spot to send one.'));
+    list.forEach((c, i) => {
+      const d = el('details'); d.dataset.id = c.id;
+      const s = el('summary');
+      s.append(el('span', 'st ' + c.status, STATUS[c.status] || c.status), el('span', 'tx', `#${list.length - i} ${c.text}`));
+      if (c.unread) s.append(el('span', 'new', 'New reply'));
+      d.append(s);
+      if (c.reply) { const rp = el('div', 'rp'); rp.append(el('b', '', 'Reply: '), document.createTextNode(c.reply)); d.append(rp); }
+      d.append(el('div', 'meta', `${fmt(c.created_at)} · on: ${c.target || '—'}`));
+      d.addEventListener('toggle', () => { if (d.open && c.unread) seen(c, d); });
+      w.append(d);
+    });
+    panel.textContent = ''; panel.append(w);
+    setTimeout(() => { if (panel && !panel.contains(document.activeElement)) x.focus(); }, 30);
+  }
+  async function seen(c, d) {
+    c.unread = false; const n = d.querySelector('.new'); if (n) n.remove(); renderBadge();
+    if (!live) { const s = api._stubList.find(x => x.id === c.id); if (s) s.unread = false; return; }
+    try { await fetch('/api/comments/seen', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: c.id }) }); } catch (e) {}
+  }
+
+  function close() {
+    if (layer) { layer.remove(); layer = null; }
+    if (pin) { pin.remove(); pin = null; }
+    if (box) { box.remove(); box = null; if (window.visualViewport) { visualViewport.removeEventListener('resize', place); visualViewport.removeEventListener('scroll', place); } removeEventListener('resize', place); }
+    if (panel) { panel.remove(); panel = null; }
+    mode = ''; tap = null;
+    const cv = document.getElementById('cv'); if (cv) cv.focus();
+  }
+
+  addEventListener('tp-access', build);
+  build();
+  return api;
 })();
 </script>
 <script>
