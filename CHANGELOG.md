@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased (at the move to tp-simulator.app)
+
+**Notice: the trainer is moving**
+- A notice at the top of the side panel tells players the date the trainer moves to its new address, where it will give 10 free drives with an email sign-up, then a plan to keep practising
+- It doesn't pause the game and can be closed with ×; once closed it stays closed on that device
+- Not shown yet: it appears once the launch date and new address are set
+
+**10 free drives, then a plan** (at the move)
+- The trainer moves to its own address. Sign up with your email and type the 6-digit code we send you to get 10 free drives
+- Each start, restart, checkpoint retry or course jump uses one free drive. Switching map or gearbox is free until you start driving
+- Your free drives belong to your email, so they carry on across your phone and computer
+- Typed "gmial.com" or similar? The sign-up page asks "Did you mean gmail.com?" before sending. "Send a new code" can be pressed once a minute
+- After the 10 drives, a screen shows the plans (1 week, 1 month, 3 months) and how to buy: message us on TikTok, and you get a login link with a token
+- A token works on up to 2 devices until its plan ends; the side panel shows your free drives left or the date your access ends, with a Sign out link
+- The "enter your name" box is gone. Feedback and practice stats are sent with an anonymous label instead of a name
+- The old address sends you to the new one
+
 ## 2026-12-05
 
 **Fix: road disappearing on the slope (driver's seat view)**

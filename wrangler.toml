@@ -1,0 +1,31 @@
+# Cloudflare Pages project for the TP Circuit Trainer (feature 001: access control).
+# Never put DEV_MODE or secrets here: [vars] in this file also apply to production.
+# Secrets (SESSION_SECRET, ADMIN_KEY, RESEND_API_KEY) are set in the Cloudflare dashboard.
+# Plain (non-secret) variables live here, because this project is deployed with wrangler.
+# Local runs pass test values on the command line (see package.json "dev" and tests/server.mjs).
+name = "tp-trainer"
+pages_build_output_dir = "dist"
+compatibility_date = "2026-11-01"
+
+# SHOW_PLANS: "1" shows the plan list and prices to learners (sign-up page and the "free drives used" screen);
+# "0" hides them and keeps only "Message us on TikTok". /admin always gets the plans. Takes effect on the next deploy.
+[vars]
+MAIL_FROM = "noreply@tp-simulator.app"
+SHOW_PLANS = "0"
+
+# Variables are not inherited by environments, so preview repeats them.
+[env.preview.vars]
+MAIL_FROM = "noreply@tp-simulator.app"
+SHOW_PLANS = "1"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "tp-trainer"
+# Production database. Created 2026-12-04 (APAC). Local dev uses its own local copy, not this database.
+database_id = "24f75138-dd9d-460e-8eda-5246dceba2c9"
+
+# Preview deployments (branches, PRs) use a separate database, so testing never mixes with real learners' data.
+[[env.preview.d1_databases]]
+binding = "DB"
+database_name = "tp-trainer-preview"
+database_id = "9f3220b2-2743-45cb-b6ac-a1055b56e9e4"

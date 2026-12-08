@@ -47,7 +47,7 @@ jobs:
             git -C repo archive "$sha" | tar -x -C "site/preview/pr-$n"
             echo "Preview for PR #$n at $sha"
           done < prs.txt
-          find site -depth \( -name .github -o -name tests -o -name node_modules -o -name 'package*.json' \) -exec rm -rf {} +
+          find site -depth \( -name .github -o -name tests -o -name Docs -o -name node_modules -o -name 'package*.json' \) -exec rm -rf {} +
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
