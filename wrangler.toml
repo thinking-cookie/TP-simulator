@@ -7,12 +7,16 @@ name = "tp-trainer"
 pages_build_output_dir = "dist"
 compatibility_date = "2026-11-01"
 
+# SHOW_PLANS: "1" shows the plan list and prices to learners (sign-up page and the "free drives used" screen);
+# "0" hides them and keeps only "Message us on TikTok". /admin always gets the plans. Takes effect on the next deploy.
 [vars]
 MAIL_FROM = "noreply@tp-simulator.app"
+SHOW_PLANS = "0"
 
 # Variables are not inherited by environments, so preview repeats them.
 [env.preview.vars]
 MAIL_FROM = "noreply@tp-simulator.app"
+SHOW_PLANS = "1"
 
 [[d1_databases]]
 binding = "DB"

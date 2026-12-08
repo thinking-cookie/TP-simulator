@@ -163,12 +163,29 @@ try {
     const t = await new Device().post('/api/signup', { email: `x${n}@mailinator.com` });
     expect(t.status === 400 && t.json.reason === 'disposable', `throwaway: ${t.status} ${t.text}`);
   });
-  await check('at most 3 emails per address per hour (AC4b)', async () => {
+  await check('a resend waits a minute while the last code is unused (AC4b)', async () => {
+    const email = freshEmail();
+    expect((await new Device().post('/api/signup', { email })).status === 200, 'first email');
+    const soon = await new Device({ offset: 30e3 }).post('/api/signup', { email });
+    expect(soon.status === 429 && soon.json.reason === 'cooldown' && soon.json.retryIn > 0 && soon.json.retryIn <= 30, `after 30 s: ${soon.status} ${soon.text}`);
+    expect((await new Device({ offset: 61e3 }).post('/api/signup', { email })).status === 200, 'after 61 s');
+    // A used code doesn't hold up signing in on another device straight away.
+    const e2 = freshEmail(); await trialDevice(e2); await trialDevice(e2, new Device());
+  });
+  await check('at most 3 emails per address per day (AC4b)', async () => {
     const email = freshEmail(); const codes = [];
-    for (let i = 0; i < 3; i++) codes.push((await new Device().post('/api/signup', { email })).status);
-    const fourth = await new Device().post('/api/signup', { email });
+    for (let i = 0; i < 3; i++) codes.push((await new Device({ offset: i * 2 * 3600e3 }).post('/api/signup', { email })).status);
+    const fourth = await new Device({ offset: 7 * 3600e3 }).post('/api/signup', { email });
     expect(codes.every(s => s === 200), `first three: ${codes}`);
-    expect(fourth.status === 429, `fourth: ${fourth.status} ${fourth.text}`);
+    expect(fourth.status === 429 && fourth.json.reason === 'wait', `fourth: ${fourth.status} ${fourth.text}`);
+    expect((await new Device({ offset: 25 * 3600e3 }).post('/api/signup', { email })).status === 200, 'next day');
+  });
+  await check('at most 20 emails per network a day (AC4b)', async () => {
+    const ip = '10.9.9.9', got = [];
+    // 4 an hour stays under the hourly cap of 5; the 21st in the day is refused.
+    for (let i = 0; i < 21; i++) got.push((await new Device({ ip, offset: i * 15 * 60e3 }).post('/api/signup', { email: freshEmail() })).status);
+    expect(got.slice(0, 20).every(s => s === 200), `first 20: ${got}`);
+    expect(got[20] === 429, `21st: ${got[20]}`);
   });
 
   // ---------- Drives (AC2, AC3, AC7, AC9) ----------
@@ -277,6 +294,10 @@ try {
     const t = await issueToken(30), p = new Device(); await p.post('/api/login', { code: t.code });
     expect(isGame(await p.get('/?test=1')), 'paid ?test=1 not served');
   });
+  await check('plans: shown by default (SHOW_PLANS), and always listed for /admin', async () => {
+    const p = (await new Device().get('/api/plans')).json;
+    expect(p.showPlans === true && p.plans.length === 3 && p.howToBuy && p.howToBuy.url, `plans: ${JSON.stringify(p)}`);
+  });
   await check('dev-only endpoints and headers exist only in DEV_MODE (code review guard)', async () => {
     // Can't switch DEV_MODE off in this run; this guards the response shape the other checks rely on.
     const m = await new Device().get('/api/dev/lastmail?email=none@example.com');
@@ -297,6 +318,8 @@ try {
       const email = freshEmail();
       await page.fill('#email', email); await page.click('#emailBtn');
       await page.waitForSelector('#codeForm:not([hidden])');
+      const resend = await page.evaluate(() => ({ off: document.getElementById('resend').disabled, text: document.getElementById('resend').textContent }));
+      expect(resend.off && /\(\d+ s\)/.test(resend.text), `resend should wait a minute: ${JSON.stringify(resend)}`);
       const m = await lastMail(email);
       await page.fill('#code', m.code);   // 6 digits submit by themselves
       await page.waitForURL(BASE + '/');

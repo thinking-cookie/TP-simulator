@@ -28,6 +28,8 @@
   .link{background:none;border:0;color:var(--sky);font:inherit;padding:0;text-decoration:underline;cursor:pointer}
   .small{font-size:13px;color:var(--muted);margin:0}
   .err{color:#ff8a8a;font-size:14px;margin:0;min-height:0}
+  .hint{color:var(--fg);font-size:14px;margin:0}
+  .link:disabled{color:var(--muted);text-decoration:none;cursor:default}
   .plans{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
   .plans li{display:flex;justify-content:space-between;gap:10px;background:var(--raise);border:1px solid var(--line);border-radius:8px;padding:9px 12px}
   .plans b{color:var(--accent);white-space:nowrap}
@@ -60,6 +62,7 @@
       <div style="display:flex;flex-direction:column;gap:10px">
         <label for="email">Your email</label>
         <input id="email" type="email" autocomplete="email" inputmode="email" placeholder="you@example.com" required>
+        <p class="hint" id="emailHint" role="status" hidden></p>
         <p class="err" id="emailErr" role="alert"></p>
         <button class="btn" id="emailBtn" type="submit">Send my code</button>
         <p class="small">We use your email only to confirm your free drives and for messages about your access. <a href="/privacy">Privacy notice</a></p>
@@ -92,7 +95,7 @@
   </section>
 
   <section class="card" id="plansCard">
-    <h2>Plans</h2>
+    <h2 id="plansTitle">Plans</h2>
     <ul class="plans" id="plans"><li><span>1 week</span></li><li><span>1 month</span></li><li><span>3 months</span></li></ul>
     <p class="small" id="howToBuy">Message us on TikTok with the plan you want. After payment you get a login link with your token.</p>
     <a id="buyLink" href="https://www.tiktok.com/@thedesignessentials_" target="_blank" rel="noopener">Message us on TikTok</a>
@@ -111,7 +114,9 @@
   const ERR = {
     invalid: 'Please check the email address.',
     disposable: 'Please use your own email address, not a temporary one.',
-    wait: 'Too many tries. Please wait a while and try again.',
+    wait: "You've asked for several codes. Please check your inbox and spam folder, or try again later.",
+    cooldown: 'Your code is on its way. Please wait a minute before asking for another.',
+    'no-domain': "That email address doesn't seem to exist. Please check the part after the @.",
     'email-failed': "We couldn't send the email just now. Please try again in a minute.",
     wrong: 'That code is not right. Please check it and try again.',
     used: 'That code has already been used. Send a new code.',
@@ -149,17 +154,62 @@
 
   // Free trial: email → code
   let email = '';
+  // "Send a new code" waits a minute after each email, so a slow inbox doesn't use up the 3 emails a day.
+  let coolTimer = 0;
+  function coolDown(secs) {
+    clearInterval(coolTimer);
+    const b = $('resend'), end = Date.now() + secs * 1000;
+    const tick = () => {
+      const left = Math.ceil((end - Date.now()) / 1000);
+      if (left <= 0) { clearInterval(coolTimer); b.disabled = false; b.textContent = 'Send a new code'; return; }
+      b.disabled = true; b.textContent = `Send a new code (${left} s)`;
+    };
+    tick(); coolTimer = setInterval(tick, 1000);
+  }
   async function sendCode(btn) {
     btn.disabled = true; $('emailErr').textContent = ''; $('codeErr').textContent = '';
     const res = await post('/api/signup', { email });
     btn.disabled = false;
+    if (res.reason === 'cooldown') coolDown(res.retryIn || 60);
     if (!res.ok) { say($('emailForm').hidden ? $('codeErr') : $('emailErr'), res.reason); return false; }
+    coolDown(60);
     return true;
   }
+  // Misspelt popular email providers: suggest the fix once before sending (e.g. gmial.com → gmail.com).
+  const DOMAINS = ['gmail.com', 'hotmail.com', 'outlook.com', 'yahoo.com', 'yahoo.com.sg', 'icloud.com', 'live.com', 'hotmail.sg', 'me.com'];
+  const REAL = ['ymail.com', 'mail.com', 'msn.com', 'googlemail.com', 'live.com.sg', 'hotmail.co.uk', 'gmx.com'];   // close to the above, but real
+  function dist(a, b) {   // edit distance, counting a swap of two neighbouring letters as one
+    const d = Array.from({ length: a.length + 1 }, (_, i) => [i]);
+    for (let j = 1; j <= b.length; j++) d[0][j] = j;
+    for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) {
+      d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
+    }
+    return d[a.length][b.length];
+  }
+  function suggest(addr) {
+    const at = addr.lastIndexOf('@'), dom = addr.slice(at + 1).toLowerCase();
+    if (DOMAINS.includes(dom) || REAL.includes(dom)) return '';
+    let best = '', bd = 3;
+    for (const c of DOMAINS) { const n = dist(dom, c); if (n < bd) { bd = n; best = c; } }
+    return best ? addr.slice(0, at + 1) + best : '';
+  }
+  let hinted = '';
+  $('email').addEventListener('input', () => { $('emailHint').hidden = true; });
   $('emailForm').onsubmit = async e => {
     e.preventDefault();
     email = $('email').value.trim();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) { say($('emailErr'), 'invalid'); $('email').focus(); return; }
+    const fix = suggest(email);
+    if (fix && hinted !== email) {
+      hinted = email;
+      const h = $('emailHint'), b = document.createElement('button');
+      b.type = 'button'; b.className = 'link'; b.textContent = fix;
+      b.onclick = () => { $('email').value = fix; h.hidden = true; $('email').focus(); };
+      h.textContent = 'Did you mean '; h.append(b, '? Or press Send my code again to use what you typed.'); h.hidden = false;
+      return;
+    }
+    $('emailHint').hidden = true;
     if (!(await sendCode($('emailBtn')))) return;
     $('sentTo').textContent = email; $('emailForm').hidden = true; $('codeForm').hidden = false; $('code').value = ''; $('code').focus();
   };
@@ -202,6 +252,7 @@
         li.append(a, b); ul.append(li);
       }
       if (p.howToBuy) { $('howToBuy').textContent = p.howToBuy.text; $('buyLink').href = p.howToBuy.url; }
+      if (p.showPlans === false) { ul.hidden = true; $('plansTitle').textContent = 'Keep practising'; }
     }).catch(() => {});
     fetch('/api/me', { credentials: 'same-origin' }).then(r => r.json()).then(me => {
       let text = '';

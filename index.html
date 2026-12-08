@@ -416,6 +416,7 @@ window.TP_TEST = (() => { try { return new URLSearchParams(location.search).get(
     busy:         ['The trainer is busy', "We couldn't check your drives just now. Please try again in a moment.", false],
   };
   let state = null;
+  let showPlans = true;   // the server's SHOW_PLANS can hide the plan list and prices
 
   // Keys pressed in the lock screen never reach the car.
   ['keydown', 'keyup'].forEach(t => lock.addEventListener(t, e => e.stopPropagation()));
@@ -431,7 +432,8 @@ window.TP_TEST = (() => { try { return new URLSearchParams(location.search).get(
   function showLock(reason) {
     const r = REASONS[reason] || REASONS.signin;
     $('lockT').textContent = r[0]; $('lockP').textContent = r[1];
-    $('lockPlans').hidden = $('lockHow').hidden = $('lockBuy').hidden = !r[2];
+    $('lockHow').hidden = $('lockBuy').hidden = !r[2];
+    $('lockPlans').hidden = !r[2] || !showPlans;
     $('lockRetry').hidden = reason !== 'busy';
     lock.hidden = false;
     setTimeout(() => (reason === 'busy' ? $('lockRetry') : $('lockToken')).focus(), 30);
@@ -474,6 +476,7 @@ window.TP_TEST = (() => { try { return new URLSearchParams(location.search).get(
         li.append(a, b); ul.append(li);
       }
       if (p.howToBuy) { $('lockHow').textContent = p.howToBuy.text; $('lockBuy').href = p.howToBuy.url; }
+      if (p.showPlans === false) showPlans = false;
     }).catch(() => {});
   }
 })();

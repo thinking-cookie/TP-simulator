@@ -283,6 +283,22 @@ await check('sign-in page: the reason from the gate is shown, with the token tab
     expect(out.msg && re.test(out.msg) && out.tokenTab, `?r=${r}: ${JSON.stringify(out)}`);
   }
 });
+await check('sign-in page: a misspelt email provider gets a "Did you mean" before any email is sent (AC4b)', async () => {
+  const p = await openPage(browser, pageUrl('start.html'), { viewport: { width: 1280, height: 800 } });
+  await p.page.evaluate(() => { window.__sent = 0; const f = window.fetch; window.fetch = (u, o) => { if (/api\/signup/.test(u)) window.__sent++; return f(u, o); }; });
+  await p.page.fill('#email', 'learner@gmial.com'); await p.page.click('#emailBtn');
+  const hint = await p.page.evaluate(() => !document.getElementById('emailHint').hidden && document.getElementById('emailHint').textContent);
+  await p.page.click('#emailHint button');
+  const fixed = await p.page.inputValue('#email');
+  await p.page.fill('#email', 'learner@ntu.edu.sg'); await p.page.click('#emailBtn');
+  const plain = await p.page.evaluate(() => document.getElementById('emailHint').hidden);
+  const sent = await p.page.evaluate(() => window.__sent);
+  await p.ctx.close();
+  expect(hint && /Did you mean learner@gmail\.com/.test(hint), `hint: ${hint}`);
+  expect(fixed === 'learner@gmail.com', `after Use: ${fixed}`);
+  expect(plain, 'a normal address got a hint');
+  expect(sent === 1, `signup calls: ${sent} (only the normal address should be sent)`);
+});
 // The email → code → game flow needs the server: covered by tests/server.mjs (API) and the real-phone test (T051).
 
 // ---- Phone ----

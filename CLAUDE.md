@@ -54,7 +54,7 @@ Persistent settings use `localStorage` keys prefixed `tp-` (`tp-map`, `tp-penalt
 - `functions/lib/` — `access.js` (sessions, `resolveAccess`), `cookies.js` (HMAC-signed cookies), `util.js` (time, IP, codes), `email.js` (normalising, one trial per mailbox), `disposable.js`, `ratelimit.js`, `mail.js` (Resend), `plans.js` (plan list, prices, trial size, device limit).
 - D1 schema in `schema.sql`. Counting must stay atomic (single `UPDATE … WHERE used < 10`, single `INSERT … SELECT … WHERE count < 2`).
 - Server-side errors never let a trial drive through; paying learners are never blocked by an outage.
-- Secrets/vars set in Cloudflare, never in the repo: `SESSION_SECRET`, `ADMIN_KEY`, `RESEND_API_KEY`, `MAIL_FROM`. Never put `DEV_MODE` in `wrangler.toml` (its vars apply to production): it enables test-only headers (`x-test-ip`, `x-test-now-offset`) and `/api/dev/lastmail`.
+- Secrets set in Cloudflare, never in the repo: `SESSION_SECRET`, `ADMIN_KEY`, `RESEND_API_KEY`. Plain variables live in `wrangler.toml` (`[vars]` for production, repeated in `[env.preview.vars]`) and take effect on the next deploy: `MAIL_FROM`, and `SHOW_PLANS` (`"0"` hides the plan list and prices from learners; `/admin` still gets them). Never put `DEV_MODE` in `wrangler.toml` (its vars apply to production): it enables test-only headers (`x-test-ip`, `x-test-now-offset`) and `/api/dev/lastmail`.
 
 ## Other folders
 

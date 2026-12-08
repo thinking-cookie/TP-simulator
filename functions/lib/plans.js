@@ -13,6 +13,11 @@ export const HOW_TO_BUY = {
   text: 'Message us on TikTok with the plan you want. After payment you get a login link with your token.',
   url: 'https://www.tiktok.com/@thedesignessentials_',
 };
+// Shown instead when the plan list is hidden (SHOW_PLANS = "0").
+export const HOW_TO_BUY_NO_PRICES = {
+  text: 'Message us on TikTok to keep practising. After payment you get a login link with your token.',
+  url: HOW_TO_BUY.url,
+};
 
 export const TRIAL_DRIVES = 10;
 export const MAX_DEVICES = 2;

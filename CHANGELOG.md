@@ -11,6 +11,7 @@
 - The trainer moves to its own address. Sign up with your email and type the 6-digit code we send you to get 10 free drives
 - Each start, restart, checkpoint retry or course jump uses one free drive. Switching map or gearbox is free until you start driving
 - Your free drives belong to your email, so they carry on across your phone and computer
+- Typed "gmial.com" or similar? The sign-up page asks "Did you mean gmail.com?" before sending. "Send a new code" can be pressed once a minute
 - After the 10 drives, a screen shows the plans (1 week, 1 month, 3 months) and how to buy: message us on TikTok, and you get a login link with a token
 - A token works on up to 2 devices until its plan ends; the side panel shows your free drives left or the date your access ends, with a Sign out link
 - The "enter your name" box is gone. Feedback and practice stats are sent with an anonymous label instead of a name

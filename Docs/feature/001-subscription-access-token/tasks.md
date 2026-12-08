@@ -96,6 +96,14 @@ Small, ordered steps. Each one leaves the game working. `[P]` marks a task that 
   - use the 10 drives; see the lock;
   - sign in with the token on 2 devices; a 3rd device is refused.
 
+## Phase 1: Fewer wasted emails (added 2026-12-06)
+The free email plan sends 100 emails a day (see `Docs/running-costs.md`). These stop emails that would be wasted, so the free plan lasts longer. One email per new person stays the minimum.
+- [x] T052 `functions/api/signup.js`: a resend waits 60 s while the last code is unused (`cooldown` with `retryIn`); at most 3 emails per address a day (was 3 an hour); at most 20 per network a day, on top of 5 an hour. `functions/lib/email.js` `domainTakesMail`: no email to a domain that doesn't exist or has a null MX (DNS over HTTPS, 2 s timeout, any DNS trouble lets the email go; skipped in `DEV_MODE`). (AC4b)
+- [x] T053 `start.html`: "Did you mean …@gmail.com?" for misspelt popular providers, shown once before sending; the resend link counts down 60 s; messages for `cooldown` and `no-domain`. (AC4b)
+- [x] T054 Checks: `tests/server.mjs` (cooldown, 3 a day per address, 20 a day per network, resend countdown in the browser test); `tests/checks.mjs` (typo hint, nothing sent for a misspelt provider). Both suites pass. `domainTakesMail` checked against real DNS (gmail.con, example.com and a made-up domain refused; gmail.com, yahoo.com.sg, ntu.edu.sg allowed).
+- [x] T056 (added 2026-12-08, owner's request) `SHOW_PLANS` variable in `wrangler.toml` (`"1"` show, `"0"` hide; both production and preview): `/api/plans` returns `showPlans` and, when hidden, a how-to-buy line without prices. `start.html` hides the plan list and titles the card "Keep practising"; the game's lock screen hides the plan list. The TikTok link, the token sign-in and `/admin`'s plan list are unaffected. Server check for the default; the hidden state was checked on a local server with `SHOW_PLANS=0`.
+- [ ] T055 **[Owner]** On the preview: a misspelt address shows the hint; "Send a new code" waits a minute; an address at a made-up domain is refused without an email.
+
 ## Docs and release
 - [x] T090 `CHANGELOG.md` dated entry for the switch, in plain language (10 free drives with email sign-up, plans, new address).
 - [x] T091 `README.md`: new URL, "free, no install" replaced, how the trial and plans work. `CLAUDE.md`: hosting on Cloudflare, `functions/`, D1, secrets, `/admin`, `npm run check:server`, the "no backend" rule updated, the Phase 1 branching rule.
@@ -103,7 +111,7 @@ Small, ordered steps. Each one leaves the game working. `[P]` marks a task that 
 
 ## Phase 2: Switch (owner confirms each step before it happens)
 - [ ] T100 `index.html`: remove the launch notice banner and script (and its check). (AC19)
-- [ ] T101 **[Owner]** Cloudflare production: set the secrets, apply `schema.sql` to the production D1, attach the domain.
+- [ ] T101 **[Owner]** Cloudflare production: set the secrets, apply `schema.sql` to the production D1, attach the domain. Progress 2026-12-06: production secrets set (`SESSION_SECRET` random, `ADMIN_KEY` and `RESEND_API_KEY` new, separate from preview); schema applied; production branch is `main`; feature 001 build deployed to production and `tp-simulator.app` attached for a soft test; owner tested sign-up, `/admin` and a token. **When the owner confirms the launch date:** delete the owner's test rows from the production D1 (1 trial, its code, token `TP-X67T-QH5Y`, rate limits), and re-test the token in a fresh private window (it recorded 0 devices, so the first test likely used the trial session).
 - [ ] T102 **[Owner confirms]** Merge `feat/001-subscription-access` into `main`; check that the production domain serves `/start`, sign-up works, and `/` is locked.
 - [ ] T103 **[Owner confirms]** Rename the GitHub repo to `TP-simulator-app` and make it private. Decided 2026-12-05: the repo moves to a GitHub organisation (`thinking-cookie` is a personal account, so collaborators cannot be admins). Before the switch: `thinking-cookie` creates a free org and invites the developer as an org Owner. On switch day: transfer the repo into the org, rename it, make it private, then `git remote set-url origin` to the new address. Update 2026-12-05: the owner chose to mirror instead of transferring for now: all branches and tags pushed to the private repo `tp-simulator-app/tp-simulator` (git remote `private`); the public repo stays live until the private deployment is stable; every push goes to both remotes.
 - [ ] T104 **[Owner confirms]** Create a new public repo `TP-simulator` with only a redirect `index.html` (`noindex`) to the domain; enable GitHub Pages; check that the old URL redirects. (AC20)
