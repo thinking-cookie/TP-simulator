@@ -1,0 +1,69 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## What this is
+
+TP Circuit Trainer: a browser game for practising the Singapore Traffic Police driving test circuit. The game is **one file, `index.html`** (HTML + CSS + several inline `<script>` blocks, no build step, no framework). A small access server on **Cloudflare Pages Functions + D1** decides who may play: 10 free drives per confirmed email, then paid tokens (feature 001, see `Docs/feature/001-subscription-access-token/`). The server never changes how the game works.
+
+Hosting is moving from GitHub Pages (https://thinking-cookie.github.io/TP-simulator/, still serving `main` until the switch) to Cloudflare Pages on the owner's domain. All work for feature 001 stays on the branch `feat/001-subscription-access` until the owner approves the merge at the switch.
+
+## Commands
+
+```sh
+npm ci && npx playwright install chromium   # one-time setup
+npm run check                               # browser checks of the game (index.html as a file, test mode)
+npm run check:server                        # access server checks: wrangler pages dev on a fresh local D1 (DEV_MODE)
+npm run dev                                 # full site locally: build dist/, apply schema, wrangler pages dev (admin key: local-admin)
+node tests/checks.mjs <path-or-url>         # browser checks against another page
+```
+
+There is no lint or single-test runner: `tests/checks.mjs` and `tests/server.mjs` are scripts of sequential `check(name, fn)` calls. To run just one, temporarily comment out the others. Screenshots go to `tests/screenshots/` (gitignored). To play without the server, open `index.html` in a browser (no drive limit when opened as a file); add `?test=1` for test mode.
+
+`npm run build:site` (`scripts/build-site.mjs`) copies only the published files into `dist/`: `index.html`, `start.html`, `confirm.html`, `privacy.html`, `admin.html`, `404.html`, `_routes.json`, `screenshots/`. It does not change the game. `test/`, `tracking-test/`, `Docs/`, `tests/` are never published.
+
+CI (`.github/workflows/checks.yml`) runs both check suites on every PR, on main and on `feat/**`. `deploy.yml` still publishes main to GitHub Pages until the switch (task T092 deletes it).
+
+## Architecture of `index.html`
+
+Script blocks, in order:
+1. **`TP_TEST` flag** — `?test=1` sets `window.TP_TEST`.
+2. **Launch notice** — a banner about the move; shows only when `LAUNCH_DATE` and `NEW_URL` are set; removed at the switch.
+3. **Access** (`window.tpAccess`) — the status line (free drives left / access end date, Sign out), the `#lock` screen, and `drive(why)`, which asks `POST /api/drive` at each new drive. A refusal opens `#lock`; no answer (no connection) lets the drive go ahead. In test mode or when opened as a file it is a stub that never calls the server (test mode records calls in `tpAccess._calls`).
+4. **Game engine** (the largest script block, one IIFE). Find your way around it by grepping its `// ---------- Section ----------` headers rather than by line numbers. Key pieces:
+   - `MAPS` (`circuit`, `cdc`): two maps share one engine. Each map's `build()` sets module-level globals (`RECTS`, `CRANK`, `PAR_LOT`, `ZONES`, `APPROACH`, `ORDER`, `ROUTE`, `ROAD`, …). `loadMap(id)` calls `build()` then rebuilds the collision mask, minimap, lamps, road features and 3D kerbs.
+   - The collision mask is the single source of truth for kerbs: kerb hits, minimap and the 3D kerbs in the driver's view are all derived from it.
+   - Game state lives in `S` (`newState()`/`restart()`). `simStep(dt)` is one tick: `physics` → `rules` (course scoring) → `trafficStep`/`roadRules` (CDC map only, when `ROAD` is set) → `updateGuide`. `frame()` drives it via `requestAnimationFrame`; rendering (`render`, driver's seat view, sidebar `updatePanel`) is separate from simulation.
+   - All scoring goes through `addDemerit(n, text)`. Penalties off (`penalties=false`, `S.practice`) logs faults at 0 points and turns immediate fails into "WOULD FAIL".
+   - **Drive counting** (`countDrive`) is called at the entry points, not inside `restart()`: first start, `userRestart`, `retryCheckpoint`, `jumpTo`; map/gearbox switches count only if the car has moved (`S.car.dist > 0.5`). Keep new restart paths counted.
+   - **Test mode hooks** (`window.__tp`, only with `?test=1`): `state/info/press/release/step/restart/jumpTo/place/loadMap/setPenalties/setTraffic/setGearbox/demerit`. Setting `__tp.manual = true` stops the frame loop so only `step()` advances time (deterministic). Checks rely on these; keep them working when changing internals, and keep them absent without `?test=1`.
+5. **Controls tutorial** popup (`#tut`).
+6. **Feedback popup** (`window.tpFeedback`) — forced open from the 2nd restart until sent once; no close button by design.
+7. **Session tracker** (`window.tpTrack`) — sends per-course retries/fails/time to the same Google Form on tab hide/leave.
+
+Modal popups (lock, tutorial, feedback) pause the game via `tutOpen()` and must stop key events reaching the car.
+
+Persistent settings use `localStorage` keys prefixed `tp-` (`tp-map`, `tp-penalties`, `tp-night`, `tp-traffic`, `tp-gearbox`, `tp-beginner`, `tp-tut-hide`, `tp-restarts`, `tp-fb-done`, `tp-notice-seen`) plus `sfx-muted`. `tp-player` (old name box) is no longer read.
+
+**Google Form**: feedback and tracker post to one Form (`entry.*` field IDs in code) with an anonymous account label from `tpAccess.label()` (`trial-xxxxxx` / `paid-xxxxxx`), never the email or token. Test mode must send nothing to it — a check enforces this, and checks abort all `docs.google.com` requests.
+
+## Access server (`functions/`, Cloudflare Pages Functions)
+
+- `functions/_middleware.js` — the gate. `/`, `/index`, `/index.html` are served only to a trial session with drives left or a valid paid session; otherwise redirect to `/start?r=<reason>`. `?test=1` only for paid or admin sessions. Everything else passes through; unknown paths get `404.html` (it must exist, or Pages serves the game for any path).
+- `functions/api/` — `signup`, `verify` (6-digit code, or backup link via `confirm.html`'s button), `drive`, `me`, `login` (token), `logout`, `plans`, `admin/*` (behind its own `_middleware.js`: admin session + same-origin), `dev/lastmail` (DEV_MODE only).
+- `functions/lib/` — `access.js` (sessions, `resolveAccess`), `cookies.js` (HMAC-signed cookies), `util.js` (time, IP, codes), `email.js` (normalising, one trial per mailbox), `disposable.js`, `ratelimit.js`, `mail.js` (Resend), `plans.js` (plan list, prices, trial size, device limit).
+- D1 schema in `schema.sql`. Counting must stay atomic (single `UPDATE … WHERE used < 10`, single `INSERT … SELECT … WHERE count < 2`).
+- Server-side errors never let a trial drive through; paying learners are never blocked by an outage.
+- Secrets set in Cloudflare, never in the repo: `SESSION_SECRET`, `ADMIN_KEY`, `RESEND_API_KEY`. Plain variables live in `wrangler.toml` (`[vars]` for production, repeated in `[env.preview.vars]`) and take effect on the next deploy: `MAIL_FROM`, and `SHOW_PLANS` (`"0"` hides the plan list and prices from learners; `/admin` still gets them). Never put `DEV_MODE` in `wrangler.toml` (its vars apply to production): it enables test-only headers (`x-test-ip`, `x-test-now-offset`) and `/api/dev/lastmail`.
+
+## Other folders
+
+- `test/index.html` and `tracking-test/index.html` are older experimental forks of the game (steering-wheel support, tracking prototype). Not published any more (no drive counter). They are not kept in sync with `index.html`; don't edit them unless asked.
+- `Docs/feature/` — spec-driven development (SDD). Each feature gets a folder `NNN-name/` with `spec.md` → `plan.md` → `tasks.md`, made by `/spec`, `/plan`, `/tasks` and built by `/implement` (`.claude/commands/`). Templates in `Docs/feature/_templates/`. When a feature has a folder, its spec and plan are the source of truth for scope. One branch per feature; nothing merges into `main` without the owner's go-ahead.
+- `.claude/commands/triage.md` — `/triage` workflow for sorting player feedback into a private Ops Board doc (read-only on sources; never copy player names or quotes into docs or issues).
+
+## Conventions
+
+- Demerit values follow the TP Class 3A assessment checklist; road-rule values on the CDC map follow BTT's guide. When changing scoring, also update the README demerit tables, the in-game controls popup / Fault rules card, and `CHANGELOG.md`.
+- User-facing changes get a dated entry in `CHANGELOG.md`, written in plain language for players.
+- Must work on phones: checks assert no horizontal scroll, and that the feedback Send button and the lock screen's buttons are reachable on an iPhone 13 viewport.

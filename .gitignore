@@ -1,2 +1,8 @@
 tests/screenshots/
 node_modules/
+dist/
+.wrangler/
+.dev.vars
+
+# Archify diagrams (local)
+.archify/

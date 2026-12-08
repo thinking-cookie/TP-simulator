@@ -1,0 +1,25 @@
+// Copies only the files that should be published into dist/ (Cloudflare Pages output folder).
+// The game itself is not built or changed: index.html is copied as-is.
+// Left out on purpose: test/ and tracking-test/ (old copies of the game with no drive counter),
+// Docs/, tests/, .github/, node_modules/, package files.
+// Pages Functions are read from functions/ in the project root, not from dist/.
+import { cpSync, existsSync, mkdirSync, rmSync } from 'node:fs';
+import { resolve } from 'node:path';
+
+const root = resolve(import.meta.dirname, '..');
+const out = resolve(root, 'dist');
+const files = ['index.html', 'start.html', 'confirm.html', 'privacy.html', 'admin.html', '404.html', '_routes.json'];
+const dirs = ['screenshots'];
+
+rmSync(out, { recursive: true, force: true });
+mkdirSync(out, { recursive: true });
+for (const f of files) {
+  const src = resolve(root, f);
+  if (existsSync(src)) cpSync(src, resolve(out, f));
+  else console.warn(`build-site: ${f} not found, skipped`);
+}
+for (const d of dirs) {
+  const src = resolve(root, d);
+  if (existsSync(src)) cpSync(src, resolve(out, d), { recursive: true });
+}
+console.log('build-site: wrote', out);

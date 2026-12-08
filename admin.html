@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Admin · TP Circuit Trainer</title>
+<style>
+  :root{--bg:#111418;--panel:#191d23;--raise:#21262e;--line:#2c333d;--fg:#eceef1;--muted:#98a1ad;--accent:#f6c915;--bad:#ef4a4a;--ok:#3fca8b;--sky:#62ccff;color-scheme:dark}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,'Segoe UI',sans-serif;font-size:15px;line-height:1.4;padding:16px 12px 40px}
+  main{max-width:640px;margin:0 auto;display:flex;flex-direction:column;gap:12px}
+  h1{font-size:22px;margin:4px 0} h2{font-size:16px;margin:0}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px;display:flex;flex-direction:column;gap:8px}
+  label{font-size:13px;font-weight:700;color:var(--muted)}
+  input,select{width:100%;font:inherit;font-size:16px;background:var(--raise);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:9px 10px}
+  .btn{background:var(--accent);color:#16181b;border:0;border-radius:8px;padding:10px 14px;font:inherit;font-weight:800;cursor:pointer}
+  .btn.ghost{background:var(--raise);color:var(--fg);border:1px solid var(--line);font-weight:700}
+  .btn.bad{background:var(--bad);color:#fff}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .out{background:var(--raise);border:1px solid var(--ok);border-radius:8px;padding:10px;word-break:break-all}
+  .msg{font-size:14px;color:var(--muted);margin:0} .msg.err{color:#ff8a8a}
+  .tok{border-top:1px solid var(--line);padding-top:8px;display:flex;flex-direction:column;gap:6px}
+  .tok code{font-size:16px;font-weight:700}
+  .tag{font-size:12px;border-radius:4px;padding:1px 6px;background:var(--raise);border:1px solid var(--line)}
+  .tag.off{border-color:var(--bad);color:#ff8a8a} .tag.on{border-color:var(--ok);color:var(--ok)}
+  .small{font-size:13px;color:var(--muted)}
+  [hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+  <h1>TP Circuit Trainer · Admin</h1>
+
+  <section class="card" id="loginCard" hidden>
+    <h2>Sign in</h2>
+    <form id="loginForm" class="row"><input id="key" type="password" autocomplete="current-password" placeholder="Admin key" style="flex:1;min-width:180px"><button class="btn">Sign in</button></form>
+    <p class="msg err" id="loginErr"></p>
+  </section>
+
+  <div id="app" hidden style="display:flex;flex-direction:column;gap:12px">
+    <section class="card">
+      <h2>Issue a token</h2>
+      <label for="plan">Plan</label>
+      <select id="plan"></select>
+      <label for="note">Note (buyer's name or TikTok handle; only you see this)</label>
+      <input id="note" maxlength="200">
+      <button class="btn" id="issue">Issue token</button>
+      <div class="out" id="issued" hidden></div>
+    </section>
+
+    <section class="card">
+      <h2>Give a free trial back</h2>
+      <p class="small">For a learner whose 10 free drives should be reset.</p>
+      <div class="row"><input id="trialEmail" type="email" placeholder="their@email.com" style="flex:1;min-width:180px"><button class="btn ghost" id="resetTrial">Reset trial</button></div>
+      <p class="msg" id="trialMsg"></p>
+    </section>
+
+    <section class="card">
+      <div class="row" style="justify-content:space-between"><h2>Tokens</h2><span class="small" id="stats"></span></div>
+      <input id="filter" placeholder="Search code or note">
+      <div id="list"></div>
+    </section>
+
+    <button class="btn ghost" id="logout">Sign out of admin</button>
+  </div>
+</main>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const fmt = ms => new Date(ms).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  const fmtTime = ms => new Date(ms).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true });
+  // Ready-to-send message for the buyer (owner pastes it into TikTok / WhatsApp).
+  const message = (plan, code, expires) => [
+    `Hi! Thanks for getting the TP Circuit Trainer${plan ? ` (${plan} plan)` : ''}.`, '',
+    `Your access link: ${location.origin}/start?t=${code}`,
+    `Token: ${code} (if the page asks for it)`,
+    `Valid until: ${fmtTime(expires)}`,
+    'Works on up to 2 devices, e.g. your phone and your computer.', '',
+    'All the best for your TP test!',
+  ].join('\n');
+  const copy = (text, btn, done) => navigator.clipboard.writeText(text).then(() => { btn.textContent = done; }).catch(() => {});
+  async function api(path, body) {
+    try {
+      const r = await fetch(path, body === undefined ? { credentials: 'same-origin' } : { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+      let j = {}; try { j = await r.json(); } catch (e) {}
+      return { status: r.status, ...j };
+    } catch (e) { return { status: 0, ok: false, reason: 'network' }; }
+  }
+  let tokens = [];
+
+  function render() {
+    const f = $('filter').value.trim().toLowerCase(), now = Date.now(), box = $('list');
+    box.textContent = '';
+    for (const t of tokens.filter(t => !f || t.code.toLowerCase().includes(f) || (t.note || '').toLowerCase().includes(f))) {
+      const state = t.revoked ? ['off', 'Turned off'] : t.expires_at <= now ? ['off', 'Expired'] : ['on', 'Active'];
+      const el = document.createElement('div'); el.className = 'tok';
+      el.innerHTML = `<div class="row"><code></code><span class="tag ${state[0]}">${state[1]}</span><span class="small"></span></div>
+        <div class="small"></div>
+        <div class="row">
+          <button class="btn ghost" data-a="msg">Copy message</button>
+          <button class="btn ghost" data-a="copy">Copy link</button>
+          <button class="btn ghost" data-a="extend">+ days</button>
+          <button class="btn ghost" data-a="reset">Reset devices</button>
+          <button class="btn ${t.revoked ? 'ghost' : 'bad'}" data-a="revoke">${t.revoked ? 'Turn back on' : 'Turn off'}</button>
+        </div>`;
+      el.querySelector('code').textContent = t.code;
+      el.querySelector('.row .small').textContent = `${t.devices}/2 devices`;
+      el.querySelector('div.small').textContent = `${t.plan} · until ${fmt(t.expires_at)} · issued ${fmt(t.issued_at)}${t.note ? ' · ' + t.note : ''}`;
+      el.onclick = async e => {
+        const a = e.target.dataset && e.target.dataset.a; if (!a) return;
+        if (a === 'copy') { await copy(`${location.origin}/start?t=${t.code}`, e.target, 'Copied'); return; }
+        if (a === 'msg') { await copy(message(t.plan, t.code, t.expires_at), e.target, 'Message copied'); return; }
+        if (a === 'extend') { const d = prompt('Add how many days?', '7'); if (!d) return; await api('/api/admin/extend', { code: t.code, days: Number(d) }); }
+        if (a === 'reset' && confirm(`Free both device slots for ${t.code}? Those devices will need to sign in again.`)) await api('/api/admin/reset-devices', { code: t.code });
+        if (a === 'revoke' && (t.revoked || confirm(`Turn off ${t.code}? The learner is locked out at once.`))) await api('/api/admin/revoke', { code: t.code, undo: !!t.revoked });
+        load();
+      };
+      box.append(el);
+    }
+    if (!box.children.length) box.innerHTML = '<p class="small">No tokens yet.</p>';
+  }
+
+  async function load() {
+    const r = await api('/api/admin/list');
+    if (r.status === 401) { $('app').hidden = true; $('loginCard').hidden = false; $('key').focus(); return; }
+    $('loginCard').hidden = true; $('app').hidden = false;
+    tokens = r.tokens || [];
+    const tr = r.trials || {};
+    $('stats').textContent = `${tr.signups || 0} free sign-ups · ${tr.used_up || 0} used all 10`;
+    render();
+  }
+
+  $('loginForm').onsubmit = async e => {
+    e.preventDefault();
+    const r = await api('/api/admin/login', { key: $('key').value });
+    $('loginErr').textContent = r.ok ? '' : r.reason === 'wait' ? 'Too many tries. Wait an hour.' : 'Wrong key.';
+    if (r.ok) { $('key').value = ''; load(); }
+  };
+  $('logout').onclick = async () => { await api('/api/admin/logout', {}); load(); };
+  $('filter').oninput = render;
+
+  fetch('/api/plans').then(r => r.json()).then(p => {
+    for (const pl of p.plans) { const o = document.createElement('option'); o.value = pl.days; o.textContent = `${pl.name} (${pl.days} days, ${pl.price})`; o.dataset.name = pl.name; $('plan').append(o); }
+  }).catch(() => {});
+
+  $('issue').onclick = async () => {
+    const o = $('plan').selectedOptions[0]; if (!o) return;
+    const r = await api('/api/admin/issue', { days: Number(o.value), plan: o.dataset.name, note: $('note').value });
+    const out = $('issued'); out.hidden = false;
+    if (!r.ok) { out.textContent = 'Could not issue: ' + (r.reason || r.status); return; }
+    out.innerHTML = '<b>Token:</b> <code></code><br><b>Valid until:</b> <span></span><br><b>Send this link:</b><br><span class="lnk"></span><div class="row" style="margin-top:8px"><button class="btn" data-c="msg">Copy message</button><button class="btn ghost" data-c="link">Copy link</button></div>';
+    out.querySelector('code').textContent = r.code; out.querySelector('span').textContent = fmtTime(r.expires_at);
+    out.querySelector('.lnk').textContent = r.link;
+    out.querySelector('[data-c=msg]').onclick = e => copy(message(o.dataset.name, r.code, r.expires_at), e.target, 'Message copied');
+    out.querySelector('[data-c=link]').onclick = e => copy(r.link, e.target, 'Copied');
+    $('note').value = ''; load();
+  };
+  $('resetTrial').onclick = async () => {
+    const r = await api('/api/admin/reset-trial', { email: $('trialEmail').value });
+    $('trialMsg').textContent = r.ok ? 'Done: 10 free drives given back.' : r.reason === 'unknown' ? 'No free trial found for that email.' : 'Please check the email.';
+  };
+  load();
+})();
+</script>
+</body>
+</html>
