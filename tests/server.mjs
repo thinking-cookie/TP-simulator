@@ -106,10 +106,17 @@ try {
     }
   });
   await check('public pages load without a session', async () => {
-    for (const p of ['/start', '/privacy', '/confirm']) {
+    for (const p of ['/start', '/privacy', '/confirm', '/updates']) {
       const r = await new Device().get(p);
       expect(r.status === 200, `${p} gave ${r.status}`);
     }
+  });
+
+  await check("What's new (/updates): public, built from CHANGELOG.md, dated releases only, newest first", async () => {
+    const r = await new Device().get('/updates');
+    const vers = [...r.text.matchAll(/Version (\d+)<\/span>/g)].map(m => Number(m[1]));
+    expect(r.status === 200 && vers.length >= 2 && vers[0] > vers[1], `versions: ${vers}`);
+    expect(!/Unreleased/.test(r.text), 'an undated (Unreleased) section is published');
   });
 
   // ---------- Email sign-up (AC1a, AC1a2, AC1b, AC4, AC4a, AC4b) ----------

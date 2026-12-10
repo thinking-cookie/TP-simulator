@@ -1,7 +1,7 @@
 # Running costs: TP Simulator (tp-simulator.app)
 
-- **Updated:** 2026-12-06
-- **Prices:** in US dollars, checked on 2026-12-06 from each provider's pricing page. Providers change prices, so check again before budgeting.
+- **Updated:** 2026-12-08 (payment fees added)
+- **Prices:** in US dollars, checked on 2026-12-06 from each provider's pricing page, except payment fees (Singapore dollars, from comparison guides on 2026-12-08). Providers change prices, so check again before budgeting.
 
 ## Summary
 **Today it costs about US$14 a year: only the domain.** Hosting, database, email and code storage are all on free plans that cover the expected number of learners at launch.
@@ -45,9 +45,36 @@ Counted from the code:
 | Large | more than about 1,000 active learners a day | about **US$314** (domain + Resend Pro + Workers Paid) |
 
 ## Possible future costs (not decided)
-- **Online card payments** (instead of the owner issuing tokens by hand): the payment provider takes a fee from each sale, typically a few percent plus a fixed amount.
+- **Online payments** (instead of the owner issuing tokens by hand): the payment provider takes a fee from each sale. See [Payment fees if we take payments online](#payment-fees-if-we-take-payments-online).
 - **Automatic token emails** to buyers: more emails, so Resend Pro sooner.
 - **More circuits or lessons:** no extra hosting cost; the game stays one file.
+
+## Payment fees if we take payments online
+Today learners pay the owner directly (for example a PayNow transfer) and the owner issues the token by hand, so there's no fee. Taking payments on the site would let a learner pay and get the token straight away, but a payment provider takes a cut of every sale. None of them charge a monthly or setup fee.
+
+Rates per successful payment, in Singapore dollars (checked 2026-12-08 from 2026 comparison guides, some written by HitPay; **confirm on each provider's own pricing page before choosing**):
+
+| Provider | Singapore card | PayNow | Notes |
+|---|---|---|---|
+| Stripe | 3.4% + S$0.50 | 1.3% | +0.5% for foreign cards, +2% if currency is converted; S$15 per chargeback dispute. Strong developer tools. |
+| HitPay | 2.8% + S$0.50 | 0.9% (min S$0.20) under S$100 | Foreign cards 3.65% + S$0.50, +2% for foreign currency. Next-day payout in SGD. |
+| Airwallex | about 3.3% + S$0.50 | about 1.5% (one source) | Foreign cards about 3.6% + S$0.50. Rates vary between sources. |
+| PayPal | 3.9% + S$0.50 | not offered | The most expensive for local buyers. |
+| Manual PayNow (today) | — | S$0 | The owner checks each payment and issues the token by hand. |
+
+**What it costs on our plans** (fee per sale):
+
+| Plan | Price | Stripe card | Stripe PayNow | HitPay card | HitPay PayNow | PayPal card |
+|---|---|---|---|---|---|---|
+| 1 week | S$9.90 | S$0.84 | S$0.13 | S$0.78 | S$0.20 | S$0.89 |
+| 1 month | S$19.90 | S$1.18 | S$0.26 | S$1.06 | S$0.20 | S$1.28 |
+| 3 months | S$39.90 | S$1.86 | S$0.52 | S$1.62 | S$0.36 | S$2.06 |
+
+What this means:
+- **PayNow costs much less than cards** with every provider, so a checkout should offer PayNow first.
+- **The fixed S$0.50 per card payment hurts the 1-week plan most**: about 8% of a S$9.90 sale on Stripe, against under 5% on the 3-month plan.
+- **HitPay is cheapest for cards** (about S$0.06 to S$0.24 less per sale than Stripe) and for PayNow on the 3-month plan. **Stripe is cheapest for PayNow on the 1-week and 1-month plans**, because HitPay has a S$0.20 minimum.
+- At 100 sales a month (mostly 1-month plans, half by PayNow), fees come to about S$72 a month on Stripe or S$63 on HitPay.
 
 ## Where to check usage
 - **Email:** resend.com → Usage.
@@ -63,3 +90,4 @@ Counted from the code:
 - [Resend pricing](https://resend.com/pricing)
 - [Cloudflare .app domains](https://www.cloudflare.com/application-services/products/registrar/buy-app-domains)
 - [GitHub plans](https://docs.github.com/en/get-started/learning-about-github/githubs-plans)
+- Payment fees: [Stripe pricing (Singapore)](https://stripe.com/sg/pricing), [Stripe fees in Singapore (2026)](https://doany.ai/tools/stripe-fee-calculator/singapore), [Credit card merchant fees in Singapore (2026)](https://thekopinotes.com/articles/digital-banks/credit-card-merchant-fee-singapore/), [Best payment gateway in Singapore (2026), HitPay blog](https://hitpayapp.com/blog/payment-gateway-singapore), [10 best payment gateways Singapore (2026)](https://www.getonecart.com/list-of-payment-gateways-in-singapore/), [Payment gateways Singapore: fees and PayNow](https://singaporedigitalmarketing.sg/blog/payment-gateways-singapore/)

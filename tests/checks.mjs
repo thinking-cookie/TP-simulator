@@ -332,6 +332,40 @@ await check('phone: lock screen and sign-in page fit, buttons reachable (AC17)',
   expect(s.errors.length === 0, s.errors.join(' | '));
 });
 
+// ---- "What's new" popup (fed the /updates page made from CHANGELOG.md, as on the site) ----
+await check("What's new popup: release cards, pauses the game, keys stay out, Esc closes; fits a phone", async () => {
+  const { buildUpdatesPage } = await import(pathToFileURL(resolve('scripts/changelog-page.mjs')).href);
+  const html = buildUpdatesPage(resolve('CHANGELOG.md'));
+  const p = await openPage(browser, withQuery('test=1'), { viewport: { width: 1280, height: 800 } });
+  const pg = p.page;
+  await pg.evaluate(() => { const t = document.getElementById('tut'); if (t) t.hidden = true; window.__tp.setTraffic(false); });
+  const t0 = await pg.evaluate(() => window.__tp.state().t); await pg.waitForTimeout(300);
+  const t1 = await pg.evaluate(() => window.__tp.state().t);
+  await pg.evaluate(h => window.tpNews.open(h), html);
+  const cards = await pg.evaluate(() => [...document.querySelectorAll('#news .nwi summary b')].map(b => b.textContent));
+  const latest = await pg.evaluate(() => { const r = document.querySelector('#news .nwi'); return !!r && r.open && /Latest/.test(r.textContent) && !document.querySelectorAll('#news .nwi')[1].open; });
+  const a = await pg.evaluate(() => window.__tp.state()); await pg.keyboard.down('ArrowUp'); await pg.waitForTimeout(400);
+  const b = await pg.evaluate(() => window.__tp.state()); await pg.keyboard.up('ArrowUp');
+  await pg.keyboard.press('Escape');
+  const closed = await pg.evaluate(() => document.getElementById('news').hidden);
+  await p.ctx.close();
+  expect(cards.length >= 2 && /Version \d+/.test(cards[0]) && latest, `cards: ${cards}, latest tag ${latest}`);
+  expect(t1 > t0, 'game clock does not run before opening, so the pause check means nothing');
+  expect(b.t === a.t && b.car.v === a.car.v, 'the game ran or the car moved while the popup was open');
+  expect(closed, 'Esc did not close the popup');
+  expect(p.errors.length === 0, p.errors.join(' | '));
+  const ph = await openPage(browser, withQuery('test=1'), { ...devices['iPhone 13'] });
+  await ph.page.evaluate(h => window.tpNews.open(h), html);
+  const wide = await ph.page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  const x = await ph.page.locator('#newsX').boundingBox(), vh = ph.page.viewportSize().height;
+  await ph.page.screenshot({ path: resolve(shots, 'phone-news.png') });
+  await ph.page.locator('#newsX').tap();
+  const phClosed = await ph.page.evaluate(() => document.getElementById('news').hidden);
+  await ph.ctx.close();
+  expect(wide <= 1, `page is ${wide}px wider than the screen`);
+  expect(x && x.y >= 0 && x.y + x.height <= vh && phClosed, 'close button not reachable or not working on a phone');
+});
+
 await browser.close();
 const failed = results.filter(r => !r.ok);
 console.log(`\n${results.length - failed.length}/${results.length} checks passed`);

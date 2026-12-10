@@ -104,6 +104,10 @@ The free email plan sends 100 emails a day (see `Docs/running-costs.md`). These 
 - [x] T056 (added 2026-12-08, owner's request) `SHOW_PLANS` variable in `wrangler.toml` (`"1"` show, `"0"` hide; both production and preview): `/api/plans` returns `showPlans` and, when hidden, a how-to-buy line without prices. `start.html` hides the plan list and titles the card "Keep practising"; the game's lock screen hides the plan list. The TikTok link, the token sign-in and `/admin`'s plan list are unaffected. Server check for the default; the hidden state was checked on a local server with `SHOW_PLANS=0`.
 - [x] T055 **[Owner]** (Done 2026-12-08 on tp-simulator.app: all 3 steps work.) On the preview: a misspelt address shows the hint; "Send a new code" waits a minute; an address at a made-up domain is refused without an email.
 
+## Phase 1: What's new page (added 2026-12-09, owner's request)
+- [x] T057 Public "What's new" page `/updates`: `scripts/changelog-page.mjs` turns the dated sections of `CHANGELOG.md` into release cards (Version N, date, newest first, latest open); `build-site.mjs` writes `dist/updates.html` at every deploy. `## Unreleased …` sections stay hidden until dated. Linked from the sign-in page. In the game, the status line's "What's new" opens a popup (`#news`, `window.tpNews`) that loads `/updates` and shows its release cards; it pauses the game via `tutOpen()` and keeps keys from the car. Checks: server (public, dated releases only, newest first) and browser (popup cards, pause, keys, Esc, iPhone 13).
+- [ ] T058 **[Owner]** At the switch (T102), date the "Unreleased (at the move to tp-simulator.app)" section in `CHANGELOG.md` with the launch date, so it shows as the next version.
+
 ## Docs and release
 - [x] T090 `CHANGELOG.md` dated entry for the switch, in plain language (10 free drives with email sign-up, plans, new address).
 - [x] T091 `README.md`: new URL, "free, no install" replaced, how the trial and plans work. `CLAUDE.md`: hosting on Cloudflare, `functions/`, D1, secrets, `/admin`, `npm run check:server`, the "no backend" rule updated, the Phase 1 branching rule.

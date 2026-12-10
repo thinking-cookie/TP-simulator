@@ -20,7 +20,7 @@ node tests/checks.mjs <path-or-url>         # browser checks against another pag
 
 There is no lint or single-test runner: `tests/checks.mjs` and `tests/server.mjs` are scripts of sequential `check(name, fn)` calls. To run just one, temporarily comment out the others. Screenshots go to `tests/screenshots/` (gitignored). To play without the server, open `index.html` in a browser (no drive limit when opened as a file); add `?test=1` for test mode.
 
-`npm run build:site` (`scripts/build-site.mjs`) copies only the published files into `dist/`: `index.html`, `start.html`, `confirm.html`, `privacy.html`, `admin.html`, `404.html`, `_routes.json`, `screenshots/`. It does not change the game. `test/`, `tracking-test/`, `Docs/`, `tests/` are never published.
+`npm run build:site` (`scripts/build-site.mjs`) makes `dist/updates.html` (the public "What's new" page) from `CHANGELOG.md` with `scripts/changelog-page.mjs`, and copies only the published files into `dist/`: `index.html`, `start.html`, `confirm.html`, `privacy.html`, `admin.html`, `404.html`, `_routes.json`, `screenshots/`. It does not change the game. `test/`, `tracking-test/`, `Docs/`, `tests/` are never published.
 
 CI (`.github/workflows/checks.yml`) runs both check suites on every PR, on main and on `feat/**`. `deploy.yml` still publishes main to GitHub Pages until the switch (task T092 deletes it).
 
@@ -41,7 +41,7 @@ Script blocks, in order:
 6. **Feedback popup** (`window.tpFeedback`) — forced open from the 2nd restart until sent once; no close button by design.
 7. **Session tracker** (`window.tpTrack`) — sends per-course retries/fails/time to the same Google Form on tab hide/leave.
 
-Modal popups (lock, tutorial, feedback) pause the game via `tutOpen()` and must stop key events reaching the car.
+Modal popups (lock, tutorial, feedback, "What's new" `#news` / `window.tpNews` in the Access script, which loads the `/updates` page) pause the game via `tutOpen()` and must stop key events reaching the car.
 
 Persistent settings use `localStorage` keys prefixed `tp-` (`tp-map`, `tp-penalties`, `tp-night`, `tp-traffic`, `tp-gearbox`, `tp-beginner`, `tp-tut-hide`, `tp-restarts`, `tp-fb-done`, `tp-notice-seen`) plus `sfx-muted`. `tp-player` (old name box) is no longer read.
 
@@ -65,5 +65,5 @@ Persistent settings use `localStorage` keys prefixed `tp-` (`tp-map`, `tp-penalt
 ## Conventions
 
 - Demerit values follow the TP Class 3A assessment checklist; road-rule values on the CDC map follow BTT's guide. When changing scoring, also update the README demerit tables, the in-game controls popup / Fault rules card, and `CHANGELOG.md`.
-- User-facing changes get a dated entry in `CHANGELOG.md`, written in plain language for players.
+- User-facing changes get an entry in `CHANGELOG.md`, written in plain language for players. Only sections headed with a date (`## 2026-12-05`, optionally `## 2026-12-05: title`) appear on the public `/updates` page, numbered Version 1, 2, … from the oldest; work not yet deployed stays under `## Unreleased …` until it is released, then gets the deploy date.
 - Must work on phones: checks assert no horizontal scroll, and that the feedback Send button and the lock screen's buttons are reachable on an iPhone 13 viewport.

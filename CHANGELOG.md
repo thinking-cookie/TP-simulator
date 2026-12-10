@@ -16,6 +16,7 @@
 - A token works on up to 2 devices until its plan ends; the side panel shows your free drives left or the date your access ends, with a Sign out link
 - The "enter your name" box is gone. Feedback and practice stats are sent with an anonymous label instead of a name
 - The old address sends you to the new one
+- "What's new" in the side panel opens a popup listing every update, newest first, with its version number and date. The game waits while it's open. It's also a page of its own, linked from the sign-in page
 
 ## 2026-12-05
 
