@@ -1,0 +1,6 @@
+{
+  "extraKnownMarketplaces": {
+    "paios": { "source": { "source": "github", "repo": "thinking-cookie/PAIOS" } }
+  },
+  "enabledPlugins": { "handoff@paios": true }
+}
