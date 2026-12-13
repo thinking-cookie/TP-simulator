@@ -15,7 +15,7 @@ compatibility_date = "2026-11-01"
 [vars]
 MAIL_FROM = "noreply@tp-simulator.app"
 SHOW_PLANS = "0"
-PAYMENTS = "0"
+PAYMENTS = "1"   # switched on 2026-12-13 (feature 004 go-live); "0" goes back to TikTok sales
 PAY_PROVIDER = "stripe"
 
 # Variables are not inherited by environments, so preview repeats them.

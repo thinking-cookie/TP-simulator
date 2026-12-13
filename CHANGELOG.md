@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased: buy a plan online
+## 2026-12-13: Buy a plan online
 
 **Pay on the site, start straight away**
 - The plans now have a Buy button, on the sign-in page and on the screen after your free drives. Pay by card, PayNow, Apple Pay or Google Pay on a secure payment page
