@@ -10,7 +10,7 @@ import { buildUpdatesPage } from './changelog-page.mjs';
 
 const root = resolve(import.meta.dirname, '..');
 const out = resolve(root, 'dist');
-const files = ['index.html', 'start.html', 'confirm.html', 'privacy.html', 'admin.html', '404.html', '_routes.json'];
+const files = ['index.html', 'start.html', 'confirm.html', 'paid.html', 'privacy.html', 'admin.html', '404.html', '_routes.json'];
 const dirs = ['screenshots'];
 
 rmSync(out, { recursive: true, force: true });

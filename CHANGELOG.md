@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased: buy a plan online
+
+**Pay on the site, start straight away**
+- The plans now have a Buy button, on the sign-in page and on the screen after your free drives. Pay by card, PayNow, Apple Pay or Google Pay on a secure payment page
+- After paying you come back already signed in, with the date your access ends. Your login link and token are also emailed to you, for your other device
+- Closed the page too early? The email still arrives once the payment goes through
+- **Renewing:** when your access ends (or before), buy again with the same email. The days are added to the same access, so your devices stay signed in. Paid learners see a "Renew" link next to their end date
+- Each payment is one-time: nothing is charged again unless you buy again
+
 ## Unreleased (at the move to tp-simulator.app)
 
 **Notice: the trainer is moving**

@@ -9,14 +9,21 @@ compatibility_date = "2026-11-01"
 
 # SHOW_PLANS: "1" shows the plan list and prices to learners (sign-up page and the "free drives used" screen);
 # "0" hides them and keeps only "Message us on TikTok". /admin always gets the plans. Takes effect on the next deploy.
+# PAYMENTS (feature 004): "1" lets learners buy plans online (Buy buttons replace "Message us on TikTok");
+# "0" keeps today's manual sales. PAY_PROVIDER names the payment adapter in functions/lib/pay/ ("stripe").
+# Its secrets are set in Cloudflare: STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET (test keys on preview, live on production).
 [vars]
 MAIL_FROM = "noreply@tp-simulator.app"
 SHOW_PLANS = "0"
+PAYMENTS = "0"
+PAY_PROVIDER = "stripe"
 
 # Variables are not inherited by environments, so preview repeats them.
 [env.preview.vars]
 MAIL_FROM = "noreply@tp-simulator.app"
 SHOW_PLANS = "1"
+PAYMENTS = "1"
+PAY_PROVIDER = "stripe"
 
 [[d1_databases]]
 binding = "DB"

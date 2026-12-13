@@ -37,6 +37,10 @@
   .plans li.top{border-color:var(--accent)}
   .plans em{font-style:normal;font-size:11px;font-weight:700;color:#111;background:var(--accent);border-radius:4px;padding:1px 6px;margin-left:4px;vertical-align:1px}
   .plans small{display:block;font-size:12px;color:var(--muted, #9aa3ad);margin-top:2px}
+  .plans .pr{display:flex;align-items:center;gap:8px}
+  .pbuy{background:var(--accent);color:#16181b;border:0;border-radius:6px;padding:7px 12px;font:inherit;font-weight:800;font-size:14px;cursor:pointer;white-space:nowrap}
+  .plans li.sel{border-color:var(--sky);box-shadow:0 0 0 1px var(--sky)}
+  .test{border:1px solid var(--accent);background:#2a2610;border-radius:8px;padding:8px 12px;font-size:13px;margin:0}
   a{color:var(--sky)}
   h2{font-size:17px;margin:0}
   [hidden]{display:none!important}
@@ -99,6 +103,19 @@
     <ul class="plans" id="plans"><li><span>1 week</span></li><li><span>1 month</span></li><li><span>3 months</span></li></ul>
     <p class="small" id="howToBuy">Message us on TikTok with the plan you want. After payment you get a login link with your token.</p>
     <a id="buyLink" href="https://www.tiktok.com/@thedesignessentials_" target="_blank" rel="noopener">Message us on TikTok</a>
+    <form id="buyForm" novalidate hidden>
+      <div style="display:flex;flex-direction:column;gap:10px">
+        <h2 id="buyT">Buy</h2>
+        <p class="test" id="buyTest" hidden><b>Test payments</b>: no real money is taken. Use Stripe's test card 4242 4242 4242 4242.</p>
+        <label for="buyEmail">Your email</label>
+        <input id="buyEmail" type="email" autocomplete="email" inputmode="email" placeholder="you@example.com" required>
+        <p class="small" id="buyWhy">Your login link and receipt go here. Buying again later with the same email adds the days to the same access.</p>
+        <p class="err" id="buyErr" role="alert"></p>
+        <button class="btn" id="payBtn" type="submit">Pay</button>
+        <p class="small">Secure payment page by Stripe: card, PayNow, Apple Pay or Google Pay. One-time payment, nothing renews by itself.</p>
+        <button type="button" class="link" id="buyBack" style="align-self:flex-start">Choose another plan</button>
+      </div>
+    </form>
   </section>
 </main>
 <script>
@@ -110,6 +127,12 @@
     expired: ['Your access has ended. Choose a plan to renew, then sign in with your new token.', false],
     revoked: ['This token has been turned off. Message us on TikTok if you think this is a mistake.', true],
     signin:  ['Please sign in again with your token.', false],
+    cancelled: ['Payment cancelled. Nothing was charged. You can choose a plan again below.', false],
+  };
+  // With online payment on (feature 004) these say where to buy instead.
+  const BUY_REASONS = {
+    trial:   'Your 10 free drives are used. Choose a plan below to keep practising.',
+    expired: 'Your access has ended. Choose a plan below to renew it: buying with the same email adds the days to your access.',
   };
   const ERR = {
     invalid: 'Please check the email address.',
@@ -127,6 +150,8 @@
     'device-limit': 'This token is already used on 2 devices. Message us on TikTok to move it to this device.',
     revoked: 'This token has been turned off. Message us on TikTok if you think this is a mistake.',
     busy: 'The trainer is busy. Please try again in a minute.',
+    plan: 'Please choose a plan.',
+    off: 'Online payment is not available right now. Message us on TikTok to buy a plan.',
     network: 'No connection. Please check your internet and try again.',
   };
   const say = (el, reason) => { el.textContent = ERR[reason] || ERR.busy; };
@@ -240,21 +265,62 @@
     say($('tokErr'), res.reason);
   };
 
+  // Buying online (feature 004): choose a plan → confirm the email → the payment company's page → back on /paid.
+  let plans = [], buyPlan = null;
+  function chooseBuy(id) {
+    buyPlan = plans.find(x => x.id === id); if (!buyPlan) return;
+    for (const li of document.querySelectorAll('#plans li')) li.classList.toggle('sel', li.dataset.plan === id);
+    $('buyT').textContent = `${buyPlan.name} · ${buyPlan.price}`;
+    $('payBtn').textContent = `Pay ${buyPlan.price}`; $('buyErr').textContent = '';
+    $('buyForm').hidden = false;
+    $('buyForm').scrollIntoView({ block: 'center' });
+    if (!$('buyEmail').value) $('buyEmail').focus();
+  }
+  $('buyBack').onclick = () => { $('buyForm').hidden = true; buyPlan = null; for (const li of document.querySelectorAll('#plans li')) li.classList.remove('sel'); $('plansCard').scrollIntoView({ block: 'start' }); };
+  $('buyForm').onsubmit = async e => {
+    e.preventDefault();
+    if (!buyPlan) { say($('buyErr'), 'plan'); return; }
+    const addr = $('buyEmail').value.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(addr)) { say($('buyErr'), 'invalid'); $('buyEmail').focus(); return; }
+    $('payBtn').disabled = true; $('buyErr').textContent = '';
+    const res = await post('/api/checkout', { plan: buyPlan.id, email: addr });
+    if (res.ok && res.url) { location.href = res.url; return; }
+    $('payBtn').disabled = false;
+    say($('buyErr'), res.reason);
+  };
+  window.tpBuy = { choose: chooseBuy };
+
   // Plans and current access (not available when the page is opened as a file).
   if (location.protocol.startsWith('http')) {
     fetch('/api/plans').then(r => r.json()).then(p => {
+      plans = p.plans || [];
       const ul = $('plans'); ul.textContent = '';
-      for (const pl of p.plans || []) {
+      for (const pl of plans) {
         const li = document.createElement('li'), a = document.createElement('span'), b = document.createElement('b');
         a.textContent = pl.name; b.textContent = pl.price;
         if (pl.badge) { const t = document.createElement('em'); t.textContent = pl.badge; a.append(' ', t); li.className = 'top'; }
         if (pl.note) { const n = document.createElement('small'); n.textContent = pl.note; a.append(n); }
-        li.append(a, b); ul.append(li);
+        li.dataset.plan = pl.id;
+        if (p.buy) {   // online payment (feature 004): a Buy button per plan
+          const right = document.createElement('span'), go = document.createElement('button');
+          right.className = 'pr'; go.type = 'button'; go.className = 'pbuy'; go.textContent = 'Buy'; go.dataset.plan = pl.id;
+          go.setAttribute('aria-label', `Buy ${pl.name}, ${pl.price}`); go.onclick = () => chooseBuy(pl.id);
+          right.append(b, go); li.append(a, right);
+        } else li.append(a, b);
+        ul.append(li);
+      }
+      if (p.buy) {
+        $('howToBuy').textContent = 'Pay by card or PayNow. Your access starts right away, and your login link is emailed to you.';
+        $('buyLink').hidden = true; $('buyTest').hidden = !p.testPayments;
+        if (BUY_REASONS[r]) $('msg').textContent = BUY_REASONS[r];
+        if (q.has('buy')) { const id = q.get('buy'); if (plans.some(x => x.id === id)) chooseBuy(id); else $('plansCard').scrollIntoView({ block: 'start' }); }
+        return;
       }
       if (p.howToBuy) { $('howToBuy').textContent = p.howToBuy.text; $('buyLink').href = p.howToBuy.url; }
       if (p.showPlans === false) { ul.hidden = true; $('plansTitle').textContent = 'Keep practising'; }
     }).catch(() => {});
     fetch('/api/me', { credentials: 'same-origin' }).then(r => r.json()).then(me => {
+      if (me.email && !$('buyEmail').value) $('buyEmail').value = me.email;   // fill in the account's own email for buying or renewing
       let text = '';
       if (me.mode === 'trial' && me.left > 0) text = `You're signed in for the free trial: ${me.left} ${me.left === 1 ? 'drive' : 'drives'} left.`;
       if (me.mode === 'paid') text = `You're signed in. Access until ${new Date(me.expires).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}.`;

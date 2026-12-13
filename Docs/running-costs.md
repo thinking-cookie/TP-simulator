@@ -50,7 +50,7 @@ Counted from the code:
 - **More circuits or lessons:** no extra hosting cost; the game stays one file.
 
 ## Payment fees if we take payments online
-Today learners pay the owner directly (for example a PayNow transfer) and the owner issues the token by hand, so there's no fee. Taking payments on the site would let a learner pay and get the token straight away, but a payment provider takes a cut of every sale. None of them charge a monthly or setup fee.
+Today learners pay the owner directly (for example a PayNow transfer) and the owner issues the token by hand, so there's no fee. Feature 004 adds online payment with Stripe (switched off in production until the owner turns it on); once on, the Stripe rates below apply. Taking payments on the site would let a learner pay and get the token straight away, but a payment provider takes a cut of every sale. None of them charge a monthly or setup fee.
 
 Rates per successful payment, in Singapore dollars (checked 2026-12-08 from 2026 comparison guides, some written by HitPay; **confirm on each provider's own pricing page before choosing**):
 

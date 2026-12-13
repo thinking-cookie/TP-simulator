@@ -25,6 +25,10 @@
   .tag{font-size:12px;border-radius:4px;padding:1px 6px;background:var(--raise);border:1px solid var(--line)}
   .tag.off{border-color:var(--bad);color:#ff8a8a} .tag.on{border-color:var(--ok);color:var(--ok)}
   .small{font-size:13px;color:var(--muted)}
+  .ord{border-top:1px solid var(--line);padding-top:8px;display:flex;flex-direction:column;gap:4px}
+  .ord .email{overflow-wrap:anywhere}
+  .tag.test{border-color:var(--accent);color:var(--accent)}
+  .link{background:none;border:0;color:var(--sky);font:inherit;font-size:13px;padding:0;text-decoration:underline;cursor:pointer}
   [hidden]{display:none!important}
 </style>
 </head>
@@ -56,9 +60,15 @@
       <p class="msg" id="trialMsg"></p>
     </section>
 
+    <section class="card" id="ordersCard">
+      <div class="row" style="justify-content:space-between"><h2>Orders</h2><span class="small" id="orderStats"></span></div>
+      <p class="small">Online payments, newest first. To refund, use the payment company's dashboard: the order and its token update by themselves.</p>
+      <div id="orders"></div>
+    </section>
+
     <section class="card">
       <div class="row" style="justify-content:space-between"><h2>Tokens</h2><span class="small" id="stats"></span></div>
-      <input id="filter" placeholder="Search code or note">
+      <input id="filter" placeholder="Search code, note or email">
       <div id="list"></div>
     </section>
 
@@ -121,7 +131,32 @@
     if (!box.children.length) box.innerHTML = '<p class="small">No tokens yet.</p>';
   }
 
+  // Online orders (feature 004).
+  const PLAN_NAMES = { '7d': '1 week', '30d': '1 month', '90d': '3 months' };
+  const STATUS = { paid: ['on', 'Paid'], refunded: ['off', 'Refunded'], pending: ['', 'Not paid yet'], expired: ['', 'Not completed'] };
+  function renderOrders(orders) {
+    const box = $('orders'); box.textContent = '';
+    for (const o of orders) {
+      const st = STATUS[o.status] || ['', o.status];
+      const el = document.createElement('div'); el.className = 'ord';
+      el.innerHTML = `<div class="row"><b class="when"></b><span class="tag ${st[0]}">${st[1]}</span>${o.status !== 'pending' && o.status !== 'expired' ? `<span class="tag">${o.renewal ? 'Renewal' : 'New'}</span>` : ''}${o.test ? '<span class="tag test">Test</span>' : ''}</div>
+        <div class="small what"></div><div class="small email"></div>${o.token_code ? '<div class="row"><code></code><button class="link" type="button">Show token</button></div>' : ''}`;
+      el.querySelector('.when').textContent = fmtTime(o.created_at);
+      el.querySelector('.what').textContent = `${PLAN_NAMES[o.plan_id] || o.plan_id} · S$${(o.amount / 100).toFixed(2)}${o.paid_at ? ' · paid ' + fmtTime(o.paid_at) : ''}${o.refunded_at ? ' · refunded ' + fmtTime(o.refunded_at) : ''}`;
+      el.querySelector('.email').textContent = o.email;
+      if (o.token_code) {
+        el.querySelector('code').textContent = o.token_code;
+        el.querySelector('.link').onclick = () => { $('filter').value = o.token_code; render(); $('filter').scrollIntoView({ block: 'start' }); };
+      }
+      box.append(el);
+    }
+    if (!box.children.length) box.innerHTML = '<p class="small">No online orders yet.</p>';
+    const paid = orders.filter(o => o.status === 'paid' && !o.test);
+    $('orderStats').textContent = paid.length ? `${paid.length} paid · S$${(paid.reduce((n, o) => n + o.amount, 0) / 100).toFixed(2)}` : '';
+  }
+
   async function load() {
+    api('/api/admin/orders').then(o => renderOrders(o.orders || [])).catch(() => {});
     const r = await api('/api/admin/list');
     if (r.status === 401) { $('app').hidden = true; $('loginCard').hidden = false; $('key').focus(); return; }
     $('loginCard').hidden = true; $('app').hidden = false;
