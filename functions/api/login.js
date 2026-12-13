@@ -1,10 +1,9 @@
 // POST /api/login { code } → signs this browser in with a paid token (up to 2 devices per token).
 // 401 { reason:'unknown' }   403 { reason:'expired'|'revoked'|'device-limit' }   429 { reason:'wait' }
-import { json, readJson, now, clientIp, normaliseTokenCode, secret, sameOrigin, withCookies, DAY } from '../lib/util.js';
-import { readCookies, cookie } from '../lib/cookies.js';
-import { paidCookie, DEVICE } from '../lib/access.js';
+import { json, readJson, now, clientIp, normaliseTokenCode, sameOrigin, withCookies } from '../lib/util.js';
+import { readCookies } from '../lib/cookies.js';
+import { bindDevice, DEVICE } from '../lib/access.js';
 import { hit, blocked } from '../lib/ratelimit.js';
-import { MAX_DEVICES } from '../lib/plans.js';
 
 const FAIL_LIMIT = 10, FAIL_WINDOW = 10 * 60e3;
 
@@ -23,21 +22,10 @@ export async function onRequestPost({ request, env }) {
   if (tok.revoked) return json({ ok: false, reason: 'revoked' }, 403);
   if (t >= tok.expires_at) return json({ ok: false, reason: 'expired' }, 403);
 
-  const cookies = readCookies(request);
-  const devId = /^[A-Za-z0-9_-]{16,64}$/.test(cookies[DEVICE] || '') ? cookies[DEVICE] : secret(18);
-  // Sign first: if the server is misconfigured (no SESSION_SECRET), fail before taking up a device slot.
-  let session;
-  try { session = await paidCookie(env, code, devId, tok.expires_at, t); }
+  // Adds this device only while the token has fewer than MAX_DEVICES (one statement, so parallel sign-ins can't exceed it).
+  let cookies;
+  try { cookies = await bindDevice(env, readCookies(request)[DEVICE], code, tok.expires_at, t); }
   catch (e) { console.error('login: cannot sign session', e.message); return json({ ok: false, reason: 'busy' }, 503); }
-  // One statement: adds this device only while the token has fewer than MAX_DEVICES, so parallel sign-ins can't exceed it.
-  await env.DB.prepare(
-    `INSERT OR IGNORE INTO token_devices (code, dev_id, added_at)
-     SELECT ?1, ?2, ?3 WHERE (SELECT COUNT(*) FROM token_devices WHERE code = ?1) < ?4`).bind(code, devId, t, MAX_DEVICES).run();
-  const bound = await env.DB.prepare('SELECT 1 AS x FROM token_devices WHERE code = ? AND dev_id = ?').bind(code, devId).first();
-  if (!bound) return json({ ok: false, reason: 'device-limit' }, 403);
-
-  return withCookies(json({ ok: true, expires: tok.expires_at }), [
-    cookie(DEVICE, devId, { maxAge: 730 * DAY / 1000 }),
-    session,
-  ]);
+  if (!cookies) return json({ ok: false, reason: 'device-limit' }, 403);
+  return withCookies(json({ ok: true, expires: tok.expires_at }), cookies);
 }

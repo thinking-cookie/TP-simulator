@@ -33,7 +33,9 @@ CREATE TABLE IF NOT EXISTS tokens (
   issued_at  INTEGER NOT NULL,
   expires_at INTEGER NOT NULL,          -- issued_at + days
   revoked    INTEGER NOT NULL DEFAULT 0,
-  note       TEXT NOT NULL DEFAULT ''   -- owner's label; never sent to players
+  note       TEXT NOT NULL DEFAULT '',  -- owner's label; never sent to players
+  email_key  TEXT NOT NULL DEFAULT '',  -- buyer's email key (feature 004), to extend the same token on renewal; '' if issued by hand
+  email      TEXT NOT NULL DEFAULT ''   -- buyer's normalised email (feature 004), for the receipt and /admin
 );
 
 -- Devices signed in with a token (at most 2 per token, enforced on insert).
@@ -50,3 +52,28 @@ CREATE TABLE IF NOT EXISTS rate_limits (
   window_start INTEGER NOT NULL,
   count        INTEGER NOT NULL
 );
+
+-- Online payments (feature 004): one row per checkout. Paid orders issue or extend a token.
+CREATE TABLE IF NOT EXISTS orders (
+  id           TEXT PRIMARY KEY,               -- random, sent to the payment company as the reference
+  email_key    TEXT NOT NULL,
+  email        TEXT NOT NULL,
+  plan_id      TEXT NOT NULL,
+  days         INTEGER NOT NULL,
+  amount       INTEGER NOT NULL,               -- in cents, from functions/lib/plans.js
+  currency     TEXT NOT NULL,
+  provider     TEXT NOT NULL,                  -- 'stripe', 'fake' (local checks)
+  provider_ref TEXT,                           -- the payment company's checkout id
+  payment_ref  TEXT,                           -- the payment company's payment id (refunds arrive with it)
+  status       TEXT NOT NULL DEFAULT 'pending',-- 'pending' | 'paid' | 'refunded' | 'expired'
+  token_code   TEXT,                           -- the token issued or extended
+  renewal      INTEGER NOT NULL DEFAULT 0,
+  test         INTEGER NOT NULL DEFAULT 0,     -- paid in the payment company's test mode
+  created_at   INTEGER NOT NULL,
+  paid_at      INTEGER,
+  refunded_at  INTEGER
+);
+CREATE INDEX IF NOT EXISTS orders_by_ref ON orders (provider_ref);
+CREATE INDEX IF NOT EXISTS orders_by_payment ON orders (payment_ref);
+CREATE INDEX IF NOT EXISTS orders_by_email ON orders (email_key, created_at);
+CREATE INDEX IF NOT EXISTS tokens_by_email ON tokens (email_key);
