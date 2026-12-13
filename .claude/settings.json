@@ -1,0 +1,13 @@
+{
+  "extraKnownMarketplaces": {
+    "pstack": {
+      "source": {
+        "source": "github",
+        "repo": "ahmedbenaw/pstack"
+      }
+    }
+  },
+  "enabledPlugins": {
+    "pstack@pstack": true
+  }
+}
