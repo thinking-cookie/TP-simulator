@@ -7,7 +7,7 @@
     "check:server": "node tests/server.mjs",
     "build:site": "node scripts/build-site.mjs",
     "db:local": "wrangler d1 execute tp-trainer --local --file=schema.sql",
-    "dev": "npm run build:site && npm run db:local && wrangler pages dev dist --binding DEV_MODE=1 --binding SESSION_SECRET=local-dev-secret --binding ADMIN_KEY=local-admin"
+    "dev": "npm run build:site && npm run db:local && wrangler pages dev dist --binding DEV_MODE=1 --binding SESSION_SECRET=local-dev-secret --binding ADMIN_KEY=local-admin --binding PAYMENTS=1 --binding PAY_PROVIDER=fake"
   },
   "devDependencies": {
     "playwright": "1.63.0",

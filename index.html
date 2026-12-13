@@ -192,6 +192,16 @@ ul.check li .tag{font-size:10.5px;color:var(--accent);font-weight:700;letter-spa
 .wh .lnk{background:none;border:0;color:var(--sky);font:inherit;font-size:13px;text-decoration:underline;padding:8px 2px;cursor:pointer}
 .wh .lnk:focus-visible,.wh select:focus-visible,.wh input:focus-visible{outline:2px solid var(--sky);outline-offset:2px}
 /* name gate */
+.nwi{display:block;width:100%;box-sizing:border-box}
+.nwi summary{list-style:none;cursor:pointer;display:flex;flex-direction:column;gap:2px}
+.nwi summary::-webkit-details-marker{display:none}
+.nwi summary b em{font-family:var(--body);font-style:normal;font-size:11px;font-weight:800;color:#16181b;background:var(--ok);border-radius:4px;padding:1px 6px;margin-left:6px;vertical-align:2px;letter-spacing:0}
+.nwi[open]{border-color:var(--accent)}
+.nwi .nwb{margin-top:6px;font-size:13px;line-height:1.45;color:#cdd2d9}
+.nwi .nwb h3{font-size:13px;margin:10px 0 2px;color:var(--fg)}
+.nwi .nwb ul{margin:2px 0 0;padding-left:18px} .nwi .nwb li{margin:2px 0}
+.nwi .nwb .note{color:var(--muted);margin:8px 0 0}
+.nwi .nwb code{background:var(--bg);border-radius:4px;padding:0 4px;font-size:12px}
 .lock{position:fixed;inset:0;z-index:50;display:grid;place-items:center;padding:16px;overflow:auto;background:rgba(10,12,15,.86);backdrop-filter:blur(3px)}
 .lbox{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:22px;width:100%;max-width:380px;box-sizing:border-box;display:flex;flex-direction:column;gap:12px}
 .lock h2{margin:0;font-family:var(--display);font-size:32px;line-height:1.05;color:var(--fg)}
@@ -204,6 +214,10 @@ ul.check li .tag{font-size:10.5px;color:var(--accent);font-weight:700;letter-spa
 .lplans li.top{border-color:var(--accent)}
 .lplans em{font-style:normal;font-size:11px;font-weight:700;color:#111;background:var(--accent);border-radius:4px;padding:1px 6px;margin-left:4px;vertical-align:1px}
 .lplans small{display:block;font-size:12px;opacity:.75;margin-top:2px}
+.lplans li.lb{padding:0}
+.lplans a.lbuy{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;padding:8px 10px;color:inherit;text-decoration:none}
+.lplans a.lbuy i{font-style:normal;font-weight:800;font-size:13px;color:#16181b;background:var(--accent);border-radius:6px;padding:5px 10px;white-space:nowrap}
+.lplans a.lbuy .lpr{display:flex;align-items:center;gap:8px}
 .lrow{display:flex;flex-direction:column;gap:8px}
 .lock .btn{font-size:18px;padding:10px 12px;text-align:center;text-decoration:none}
 .player{font-size:12px;color:var(--muted)} .player b{color:var(--fg)}
@@ -233,7 +247,7 @@ ul.check li .tag{font-size:10.5px;color:var(--accent);font-weight:700;letter-spa
 .rcl b{color:var(--muted);font-weight:700} .rcl small{color:var(--muted)}
 .rcs{font-size:12.5px;color:var(--muted)}
 .lgn{display:inline-grid;place-items:center;min-width:15px;height:15px;border-radius:50%;background:var(--warn);color:#111;font-size:10px;margin-right:2px}
-.player button{background:none;border:0;color:var(--sky);padding:0;font-size:12px;text-decoration:underline}
+.player button{background:none;border:0;color:var(--sky);padding:0;font-size:12px;text-decoration:underline} .player a{color:var(--sky);font-size:12px}
 </style>
 
 </head>
@@ -268,6 +282,14 @@ ul.check li .tag{font-size:10.5px;color:var(--accent);font-weight:700;letter-spa
 
     <div class="stagebtns"><button class="btn ghost" id="tutBtn" title="Show the controls">⌨ Controls</button><button class="btn ghost" id="whBtn" title="Set up a steering wheel and pedals" aria-pressed="false">🎮 Wheel</button><button class="btn ghost" id="bgBtn" title="Turn the beginner guide on (G)" aria-pressed="false">🎓 Guide</button><button class="btn ghost" id="trafBtn" title="Other cars and people on or off (T)" aria-pressed="true" hidden>🚗 Traffic</button><button class="btn ghost" id="penBtn" aria-pressed="true">🎯 Penalties on</button><button class="btn ghost" id="nightBtn" title="Switch day or night (N)" aria-pressed="false">🌙 Night</button><button class="btn ghost" id="sndBtn" title="Sound on or off (M)" aria-pressed="true">🔊 Sound on</button><button class="btn ghost" id="routeBtn" title="Show the route and task order" hidden>☰ Route</button><button class="btn ghost" id="viewBtn" title="Switch view (C)">👁 Car-up</button><button class="btn ghost" id="cpBtn2" title="Choose a checkpoint to practise">↺ Checkpoints</button></div>
 
+    <div class="ov" id="news" hidden role="dialog" aria-modal="true" aria-labelledby="newsT">
+      <div class="box">
+        <h2 id="newsT" style="font-size:28px">What's new</h2>
+        <p id="newsSub"></p>
+        <div class="cplist" id="newsBody"></div>
+        <button class="btn ghost" id="newsX">Close <span style="opacity:.6">Esc</span></button>
+      </div>
+    </div>
     <div class="ov" id="cpMenu" hidden>
       <div class="box">
         <h2 style="font-size:28px">Practise any course</h2>
@@ -291,7 +313,7 @@ ul.check li .tag{font-size:10.5px;color:var(--accent);font-weight:700;letter-spa
     <div class="notice" id="notice" hidden role="status"><p id="noticeText"></p><button type="button" class="x" id="noticeX" aria-label="Dismiss notice">×</button></div>
     <div class="card">
       <div class="head">
-        <div><h1>TP Circuit Trainer</h1><div class="sub">Singapore practical test practice</div><div class="player" id="playerLine" hidden><b id="accText"></b> · <button type="button" id="accOut">Sign out</button></div></div>
+        <div><h1>TP Circuit Trainer</h1><div class="sub">Singapore practical test practice</div><div class="player" id="playerLine" hidden><b id="accText"></b><span id="accRenewW" hidden> · <a href="/start?buy" id="accRenew">Renew</a></span> · <a href="/updates" id="accNew">What's new</a> · <button type="button" id="accOut">Sign out</button></div></div>
         <label class="mapsel" for="mapSel"><span class="lbl">Map</span><select id="mapSel"><option value="circuit">Practice circuit</option><option value="cdc">Ubi-style circuit</option></select></label>
         <label class="mapsel" for="gbSel"><span class="lbl">Gearbox</span><select id="gbSel"><option value="auto">Automatic</option><option value="manual">Manual with clutch</option></select></label>
         <div class="hbtns"><button class="btn ghost" id="cpBtn" title="Choose a checkpoint to practise">Checkpoints</button><button class="btn" id="restart">Restart <span style="opacity:.6">↵</span></button></div>
@@ -529,6 +551,7 @@ window.TP_TEST = (() => { try { return new URLSearchParams(location.search).get(
   };
   let state = null;
   let showPlans = true;   // the server's SHOW_PLANS can hide the plan list and prices
+  let buy = false;        // PAYMENTS on (feature 004): each plan links to /start?buy=<plan>, no TikTok button
 
   // Keys pressed in the lock screen never reach the car.
   ['keydown', 'keyup'].forEach(t => lock.addEventListener(t, e => e.stopPropagation()));
@@ -539,12 +562,13 @@ window.TP_TEST = (() => { try { return new URLSearchParams(location.search).get(
     text.textContent = state.mode === 'trial'
       ? `Free trial · ${state.left} ${state.left === 1 ? 'drive' : 'drives'} left`
       : `Access until ${fmt(state.expires)}`;
+    $('accRenewW').hidden = !(buy && state.mode === 'paid');
     line.hidden = false;
   }
   function showLock(reason) {
     const r = REASONS[reason] || REASONS.signin;
     $('lockT').textContent = r[0]; $('lockP').textContent = r[1];
-    $('lockHow').hidden = $('lockBuy').hidden = !r[2];
+    $('lockHow').hidden = !r[2]; $('lockBuy').hidden = !r[2] || buy;
     $('lockPlans').hidden = !r[2] || !showPlans;
     $('lockRetry').hidden = reason !== 'busy';
     lock.hidden = false;
@@ -569,27 +593,72 @@ window.TP_TEST = (() => { try { return new URLSearchParams(location.search).get(
     location.href = '/start';
   };
 
-  const api = { drive, lock: showLock, setState, state: () => state, label: () => (state && state.label) || 'Anonymous' };
+  // The plans from /api/plans (also called by checks with a made-up answer). With buy on, each plan is a Buy link.
+  function applyPlans(p) {
+    buy = !!p.buy;
+    const ul = $('lockPlans'); ul.textContent = '';
+    for (const pl of p.plans || []) {
+      const li = document.createElement('li'), a = document.createElement('span'), b = document.createElement('b');
+      a.textContent = pl.name; b.textContent = pl.price;
+      if (pl.badge) { const t = document.createElement('em'); t.textContent = pl.badge; a.append(' ', t); li.className = 'top'; }
+      if (pl.note) { const n = document.createElement('small'); n.textContent = pl.note; a.append(n); }
+      if (buy) {
+        const link = document.createElement('a'), right = document.createElement('span'), go = document.createElement('i');
+        link.className = 'lbuy'; link.href = '/start?buy=' + encodeURIComponent(pl.id); right.className = 'lpr'; go.textContent = 'Buy';
+        right.append(b, go); link.append(a, right); li.append(link); li.classList.add('lb');
+      } else li.append(a, b);
+      ul.append(li);
+    }
+    if (buy) $('lockHow').textContent = 'Pay by card or PayNow. Your access starts right away.';
+    else if (p.howToBuy) { $('lockHow').textContent = p.howToBuy.text; $('lockBuy').href = p.howToBuy.url; }
+    showPlans = buy || p.showPlans !== false;
+    if (!lock.hidden) { $('lockPlans').hidden = !showPlans; $('lockBuy').hidden = buy; }
+    if (state) setState(state);
+  }
+  const api = { drive, lock: showLock, setState, applyPlans, state: () => state, label: () => (state && state.label) || 'Anonymous' };
   if (window.TP_TEST) api._calls = [];
   window.tpAccess = api;
+
+  // "What's new" popup: shows the release cards of /updates (made from CHANGELOG.md at deploy) over the game.
+  // The game waits while it is open (tutOpen). The link still goes to /updates if scripts fail or it's opened in a new tab.
+  const news = $('news'), newsBody = $('newsBody');
+  ['keydown', 'keyup'].forEach(t => news.addEventListener(t, e => { e.stopPropagation(); if (t === 'keydown' && e.key === 'Escape') closeNews(); }));
+  news.addEventListener('click', e => { if (e.target === news) closeNews(); });
+  $('newsX').onclick = closeNews;
+  function closeNews() { news.hidden = true; const cv = $('cv'); if (cv) cv.focus(); }
+  // html: the /updates page; tests pass it in, the site fetches it.
+  async function openNews(html) {
+    newsBody.textContent = 'Loading…'; $('newsSub').textContent = ''; news.hidden = false; setTimeout(() => $('newsX').focus(), 30);
+    try {
+      if (typeof html !== 'string') html = await (await fetch('/updates', { credentials: 'same-origin' })).text();
+      const doc = new DOMParser().parseFromString(html, 'text/html'), rels = [...doc.querySelectorAll('.rel')];
+      if (!rels.length) throw new Error('no releases');
+      newsBody.textContent = '';
+      rels.forEach((r, i) => {   // one row per version, styled like the Checkpoints menu; tap to see its changes
+        const d = document.createElement('details'), sm = document.createElement('summary'), b = document.createElement('b'), small = document.createElement('small'), body = document.createElement('div');
+        d.className = 'cpi nwi'; d.open = i === 0;
+        const t = r.querySelector('time'), h = r.querySelector('h2');
+        b.textContent = (r.querySelector('.ver') || {}).textContent + (t ? ' · ' + t.textContent : '');
+        if (i === 0) { const em = document.createElement('em'); em.textContent = 'Latest'; b.append(em); }
+        small.textContent = h ? h.textContent : '';
+        sm.append(b, small); body.className = 'nwb';
+        const det = r.querySelector('details');
+        if (det) [...det.children].filter(c => c.tagName !== 'SUMMARY').forEach(c => body.append(document.importNode(c, true)));
+        d.append(sm, body); newsBody.append(d);
+      });
+      const vers = rels.length;
+      $('newsSub').textContent = vers === 1 ? 'The latest update to the trainer.' : 'Every update to the trainer, newest first. Tap one to see what changed.';
+    } catch (e) { newsBody.innerHTML = '<p class="nerr">Couldn&rsquo;t load the updates. <a href="/updates">Open the page</a></p>'; }
+  }
+  $('accNew').addEventListener('click', e => { if (e.ctrlKey || e.metaKey || e.shiftKey || e.button) return; e.preventDefault(); openNews(); });
+  window.tpNews = { open: openNews, close: closeNews, isOpen: () => !news.hidden };
 
   if (live) {
     fetch('/api/me', { credentials: 'same-origin' }).then(r => r.json()).then(me => {
       if (me.mode !== 'trial' && me.mode !== 'paid') return;
       setState(state ? { ...me, ...state, label: me.label } : me);   // a drive answer may have arrived first: keep its count
     }).catch(() => {});
-    fetch('/api/plans').then(r => r.json()).then(p => {
-      const ul = $('lockPlans'); ul.textContent = '';
-      for (const pl of p.plans || []) {
-        const li = document.createElement('li'), a = document.createElement('span'), b = document.createElement('b');
-        a.textContent = pl.name; b.textContent = pl.price;
-        if (pl.badge) { const t = document.createElement('em'); t.textContent = pl.badge; a.append(' ', t); li.className = 'top'; }
-        if (pl.note) { const n = document.createElement('small'); n.textContent = pl.note; a.append(n); }
-        li.append(a, b); ul.append(li);
-      }
-      if (p.howToBuy) { $('lockHow').textContent = p.howToBuy.text; $('lockBuy').href = p.howToBuy.url; }
-      if (p.showPlans === false) showPlans = false;
-    }).catch(() => {});
+    fetch('/api/plans').then(r => r.json()).then(applyPlans).catch(() => {});
   }
 })();
 </script>
@@ -3478,7 +3547,7 @@ function updatePanel(){
 }
 
 // ---------- Loop ----------
-function tutOpen(){ const t = document.getElementById('tut'), g = document.getElementById('lock'), f = document.getElementById('fb'); return (!!t && !t.hidden) || (!!g && !g.hidden) || (!!f && !f.hidden) || Wheel.isOpen(); }   // lock screen, controls, feedback or wheel setup open: game waits
+function tutOpen(){ const t = document.getElementById('tut'), g = document.getElementById('lock'), f = document.getElementById('fb'), n = document.getElementById('news'); return (!!t && !t.hidden) || (!!g && !g.hidden) || (!!f && !f.hidden) || (!!n && !n.hidden) || Wheel.isOpen(); }   // lock screen, controls, feedback, what's new or wheel setup open: game waits
 // One game tick. The frame loop calls it; test mode calls it directly with a fixed dt.
 function simStep(dt){
   S.t += dt;

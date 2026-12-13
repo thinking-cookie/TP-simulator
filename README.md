@@ -50,7 +50,7 @@ A browser-based trainer that lets learners **drive** the circuit, not just watch
 
 - **10 free drives:** sign up with your email and type the 6-digit code we send you. Each start, restart, checkpoint retry or course jump uses one drive. Switching map or gearbox is free until you start driving.
 - **Your free drives belong to your email,** so they carry on across your phone and computer.
-- **Plans:** after the free drives, message us on TikTok to buy a plan (1 week, 1 month or 3 months). You get a login link with a token that works on up to 2 devices until the plan ends.
+- **Plans:** after the free drives, buy a plan (1 week, 1 month or 3 months) on the site by card or PayNow, or message us on TikTok. You get a login link with a token that works on up to 2 devices until the plan ends. Buying again with the same email adds the days to the same token.
 
 | Driver's seat | Night mode |
 |---|---|
@@ -111,7 +111,7 @@ This is a simplified practice tool. Real TP test marking covers more items.
 ## Run it locally
 
 - **Just the game:** open `index.html` in any modern browser. Opened as a file it has no drive limit and no sign-in.
-- **The full site** (sign-up, free drives, tokens, admin page): `npm ci`, then `npm run dev`. Emails are not sent in dev; the code is shown at `/api/dev/lastmail?email=<your email>`. The admin key is `local-admin`.
+- **The full site** (sign-up, free drives, tokens, admin page): `npm ci`, then `npm run dev`. Emails are not sent in dev; the code is shown at `/api/dev/lastmail?email=<your email>`. The admin key is `local-admin`. Buying uses a pretend payment page (no Stripe needed); purchase emails show at `/api/dev/lastmail?kind=purchase&email=<your email>`.
 
 ## Credits
 
