@@ -42,7 +42,7 @@ Use the dashboard (Settings → environment selector **Production** → Variable
 ```
 Production must only ever hold **live** keys. Preview keeps the **test** keys.
 
-## E. Switch on (owner says go; after the feature 001 switch)
+## E. Switch on — DONE 2026-12-13 (real purchase and refund checked)
 1. Merge the feature branches into `main` (production deploys from `main`). This needs the owner's go-ahead.
 2. `wrangler.toml` `[vars]`: `PAYMENTS = "1"`. Commit and deploy.
 3. Check: `/api/plans` gives `"buy": true, "testPayments": false`. `/start` shows Buy buttons with no "Test payments" note.

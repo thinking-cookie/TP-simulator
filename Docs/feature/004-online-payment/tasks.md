@@ -104,7 +104,7 @@ Small, ordered steps. Each one leaves the game working. `[P]` marks a task that 
   - pay and close the browser before returning → email still arrives;
   - refund in the Stripe dashboard → order "Refunded", token updated.
   (AC2–AC7, AC11, AC13)
-- [ ] T042 **[Owner confirms]** Go live (step by step in [go-live.md](go-live.md)):
+- [x] T042 (2026-12-13: live keys + webhook set, merged into main (4645277), PAYMENTS = "1" deployed (c5a3964); owner's real S$9.90 purchase and refund OK: order refunded, token turned off), PAYMENTS = "1" deployed (c5a3964); live checkout accepted by Stripe; still to do: the owner's one real purchase and refund) **[Owner confirms]** Go live (step by step in [go-live.md](go-live.md)):
   - live keys and the webhook in Stripe live mode;
   - production secrets;
   - `PAYMENTS = "1"` in production `[vars]`;
