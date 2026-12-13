@@ -332,6 +332,198 @@ await check('phone: lock screen and sign-in page fit, buttons reachable (AC17)',
   expect(s.errors.length === 0, s.errors.join(' | '));
 });
 
+// ---- "What's new" popup (fed the /updates page made from CHANGELOG.md, as on the site) ----
+await check("What's new popup: release cards, pauses the game, keys stay out, Esc closes; fits a phone", async () => {
+  const { buildUpdatesPage } = await import(pathToFileURL(resolve('scripts/changelog-page.mjs')).href);
+  const html = buildUpdatesPage(resolve('CHANGELOG.md'));
+  const p = await openPage(browser, withQuery('test=1'), { viewport: { width: 1280, height: 800 } });
+  const pg = p.page;
+  await pg.evaluate(() => { const t = document.getElementById('tut'); if (t) t.hidden = true; window.__tp.setTraffic(false); });
+  const t0 = await pg.evaluate(() => window.__tp.state().t); await pg.waitForTimeout(300);
+  const t1 = await pg.evaluate(() => window.__tp.state().t);
+  await pg.evaluate(h => window.tpNews.open(h), html);
+  const cards = await pg.evaluate(() => [...document.querySelectorAll('#news .nwi summary b')].map(b => b.textContent));
+  const latest = await pg.evaluate(() => { const r = document.querySelector('#news .nwi'); return !!r && r.open && /Latest/.test(r.textContent) && !document.querySelectorAll('#news .nwi')[1].open; });
+  const a = await pg.evaluate(() => window.__tp.state()); await pg.keyboard.down('ArrowUp'); await pg.waitForTimeout(400);
+  const b = await pg.evaluate(() => window.__tp.state()); await pg.keyboard.up('ArrowUp');
+  await pg.keyboard.press('Escape');
+  const closed = await pg.evaluate(() => document.getElementById('news').hidden);
+  await p.ctx.close();
+  expect(cards.length >= 2 && /Version \d+/.test(cards[0]) && latest, `cards: ${cards}, latest tag ${latest}`);
+  expect(t1 > t0, 'game clock does not run before opening, so the pause check means nothing');
+  expect(b.t === a.t && b.car.v === a.car.v, 'the game ran or the car moved while the popup was open');
+  expect(closed, 'Esc did not close the popup');
+  expect(p.errors.length === 0, p.errors.join(' | '));
+  const ph = await openPage(browser, withQuery('test=1'), { ...devices['iPhone 13'] });
+  await ph.page.evaluate(h => window.tpNews.open(h), html);
+  const wide = await ph.page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  const x = await ph.page.locator('#newsX').boundingBox(), vh = ph.page.viewportSize().height;
+  await ph.page.screenshot({ path: resolve(shots, 'phone-news.png') });
+  await ph.page.locator('#newsX').tap();
+  const phClosed = await ph.page.evaluate(() => document.getElementById('news').hidden);
+  await ph.ctx.close();
+  expect(wide <= 1, `page is ${wide}px wider than the screen`);
+  expect(x && x.y >= 0 && x.y + x.height <= vh && phClosed, 'close button not reachable or not working on a phone');
+});
+
+// ---- Online payment pages (feature 004), on a made-up site whose /api answers are stubbed ----
+const SITE = 'http://tp.test';
+const PLANS = [
+  { id: '7d', name: '1 week', days: 7, amount: 990, price: 'S$9.90' },
+  { id: '30d', name: '1 month', days: 30, amount: 1990, price: 'S$19.90', badge: 'Most popular', note: 'S$4.64 a week · save 53%' },
+  { id: '90d', name: '3 months', days: 90, amount: 3990, price: 'S$39.90', badge: 'Best value', note: 'S$3.10 a week · save 69%' },
+];
+const plansAnswer = (buy) => ({ plans: PLANS, showPlans: buy, buy, testPayments: buy, trialDrives: 10, howToBuy: { text: 'Message us on TikTok with the plan you want.', url: 'https://www.tiktok.com/@x' } });
+// api: { '/api/plans': {...}, ... } → JSON answers. Pages are served from the repo files.
+async function openStubbed(path, api, ctxOpts = { viewport: { width: 1280, height: 800 } }) {
+  const ctx = await browser.newContext(ctxOpts), page = await ctx.newPage(), errors = [], posts = [];
+  page.on('pageerror', e => errors.push(e.message));
+  const FILES = { '/start': 'start.html', '/paid': 'paid.html', '/admin': 'admin.html' };
+  await ctx.route(SITE + '/**', async route => {
+    const u = new URL(route.request().url());
+    if (FILES[u.pathname]) return route.fulfill({ contentType: 'text/html', body: readFileSync(resolve(target, '..', FILES[u.pathname]), 'utf8') });
+    if (u.pathname.startsWith('/api/')) {
+      if (route.request().method() === 'POST') posts.push({ path: u.pathname, body: route.request().postDataJSON() });
+      const a = api[u.pathname];
+      return a ? route.fulfill({ status: a.__status || 200, contentType: 'application/json', body: JSON.stringify(a) }) : route.fulfill({ status: 404, body: '{}' });
+    }
+    return route.fulfill({ contentType: 'text/html', body: '<p id="elsewhere">elsewhere</p>' });
+  });
+  await page.goto(SITE + path, { waitUntil: 'load' });
+  await page.waitForTimeout(400);
+  return { ctx, page, errors, posts };
+}
+
+await check('sign-in page with payments on: a Buy button per plan, no TikTok line; off: as before (AC1)', async () => {
+  const on = await openStubbed('/start', { '/api/plans': plansAnswer(true), '/api/me': { mode: 'none', reason: '' } });
+  const r = await on.page.evaluate(() => ({
+    buys: [...document.querySelectorAll('#plans .pbuy')].map(b => b.dataset.plan),
+    prices: [...document.querySelectorAll('#plans b')].map(b => b.textContent),
+    tiktok: !document.getElementById('buyLink').hidden, test: !document.getElementById('buyTest').hidden,
+  }));
+  await on.ctx.close();
+  expect(r.buys.join() === '7d,30d,90d' && r.prices.join() === 'S$9.90,S$19.90,S$39.90', `buy buttons: ${JSON.stringify(r)}`);
+  expect(!r.tiktok, 'TikTok link still shown with payments on');
+  const off = await openStubbed('/start', { '/api/plans': plansAnswer(false), '/api/me': { mode: 'none', reason: '' } });
+  const o = await off.page.evaluate(() => ({ buys: document.querySelectorAll('#plans .pbuy').length, tiktok: !document.getElementById('buyLink').hidden }));
+  await off.ctx.close();
+  expect(o.buys === 0 && o.tiktok, `payments off: ${JSON.stringify(o)}`);
+  expect(on.errors.length + off.errors.length === 0, [...on.errors, ...off.errors].join(' | '));
+});
+await check('buy step: email filled in from the account, Pay sends only the plan id and email, then goes to the payment page (AC2, AC6a, AC6c, AC14, AC15)', async () => {
+  const p = await openStubbed('/start?buy=30d', {
+    '/api/plans': plansAnswer(true), '/api/me': { mode: 'paid', expires: Date.now() + 86400e3, label: 'paid-x', email: 'learner@example.com' },
+    '/api/checkout': { ok: true, url: SITE + '/pay-here' },
+  });
+  const r = await p.page.evaluate(() => ({
+    open: !document.getElementById('buyForm').hidden, title: document.getElementById('buyT').textContent,
+    pay: document.getElementById('payBtn').textContent, email: document.getElementById('buyEmail').value,
+    test: !document.getElementById('buyTest').hidden, sel: document.querySelector('#plans li.sel') && document.querySelector('#plans li.sel').dataset.plan,
+  }));
+  expect(r.open && /1 month · S\$19\.90/.test(r.title) && r.pay === 'Pay S$19.90' && r.sel === '30d', `buy step: ${JSON.stringify(r)}`);
+  expect(r.email === 'learner@example.com', `email not filled in: ${r.email}`);
+  expect(r.test, 'test-payment note not shown');
+  await p.page.click('#payBtn');
+  await p.page.waitForURL(SITE + '/pay-here', { timeout: 5000 });
+  const post = p.posts.find(x => x.path === '/api/checkout');
+  await p.ctx.close();
+  expect(post && post.body.plan === '30d' && post.body.email === 'learner@example.com' && Object.keys(post.body).length === 2, `checkout body: ${JSON.stringify(post)}`);
+  expect(p.errors.length === 0, p.errors.join(' | '));
+});
+await check('buy step: a refused email is explained, and cancelling shows "Nothing was charged" (AC5)', async () => {
+  const p = await openStubbed('/start?r=cancelled&buy=7d', {
+    '/api/plans': plansAnswer(true), '/api/me': { mode: 'none', reason: '' },
+    '/api/checkout': { __status: 400, ok: false, reason: 'disposable' },
+  });
+  const msg = await p.page.evaluate(() => !document.getElementById('msg').hidden && document.getElementById('msg').textContent);
+  await p.page.fill('#buyEmail', 'a@mailinator.com'); await p.page.click('#payBtn'); await p.page.waitForTimeout(300);
+  const err = await p.page.textContent('#buyErr');
+  await p.ctx.close();
+  expect(msg && /Nothing was charged/.test(msg), `cancel message: ${msg}`);
+  expect(/temporary/.test(err), `error: ${err}`);
+});
+await check('/paid: "Payment received" with plan, date and Start practising; renewal and pending states (AC3, AC6d, AC7, AC14)', async () => {
+  const exp = Date.now() + 30 * 86400e3;
+  const p = await openStubbed('/paid', { '/api/checkout/status': { status: 'paid', plan: '1 month', email: 'learner@example.com', expires: exp, renewal: false, test: true, signedIn: true } });
+  await p.page.waitForSelector('#done:not([hidden])', { timeout: 5000 });
+  const r = await p.page.evaluate(() => ({ t: document.getElementById('doneT').textContent, plan: document.getElementById('fPlan').textContent, until: document.getElementById('fUntil').textContent, start: document.getElementById('startBtn').getAttribute('href'), test: !document.getElementById('testNote').hidden }));
+  await p.ctx.close();
+  expect(r.t === 'Payment received' && r.plan === '1 month' && r.until && r.start === '/' && r.test, `paid: ${JSON.stringify(r)}`);
+  const rn = await openStubbed('/paid', { '/api/checkout/status': { status: 'paid', plan: '1 week', email: 'l@example.com', expires: exp, renewal: true, test: false, signedIn: false, reason: 'device-limit' } });
+  await rn.page.waitForSelector('#done:not([hidden])', { timeout: 5000 });
+  const q = await rn.page.evaluate(() => ({ t: document.getElementById('doneT').textContent, p: document.getElementById('doneP').textContent, start: document.getElementById('startBtn').getAttribute('href') }));
+  await rn.ctx.close();
+  expect(/renewed/.test(q.t) && /2 devices/.test(q.p) && /tab=token/.test(q.start), `renewal: ${JSON.stringify(q)}`);
+  const ex = await openStubbed('/paid', { '/api/checkout/status': { status: 'expired', test: false } });
+  await ex.page.waitForSelector('#none:not([hidden])', { timeout: 5000 });
+  const e = await ex.page.textContent('#none');
+  await ex.ctx.close();
+  expect(/Nothing was charged/.test(e), `expired: ${e}`);
+});
+await check('lock screen with payments on: each plan links to /start?buy=<plan>, TikTok hidden; paid line has Renew (AC1, AC6c)', async () => {
+  const p = await openPage(browser, withQuery('test=1'), { viewport: { width: 1280, height: 800 } });
+  const r = await p.page.evaluate((pl) => {
+    window.tpAccess.applyPlans(pl); window.tpAccess.lock('trial-over');
+    const links = [...document.querySelectorAll('#lockPlans a.lbuy')].map(a => a.getAttribute('href'));
+    const tiktok = !document.getElementById('lockBuy').hidden, token = !document.getElementById('lockToken').hidden;
+    document.getElementById('lock').hidden = true;
+    window.tpAccess.setState({ mode: 'paid', expires: Date.now() + 86400e3, label: 'paid-x' });
+    const renew = !document.getElementById('accRenewW').hidden && document.getElementById('accRenew').getAttribute('href');
+    window.tpAccess.setState({ mode: 'trial', left: 3, label: 'trial-x' });
+    const trialRenew = !document.getElementById('accRenewW').hidden;
+    return { links, tiktok, token, renew, trialRenew };
+  }, plansAnswer(true));
+  const off = await p.page.evaluate((pl) => {
+    window.tpAccess.applyPlans(pl); window.tpAccess.lock('trial-over');
+    const out = { links: document.querySelectorAll('#lockPlans a.lbuy').length, tiktok: !document.getElementById('lockBuy').hidden };
+    document.getElementById('lock').hidden = true; window.tpAccess.setState(null);
+    return out;
+  }, plansAnswer(false));
+  const calls = await p.page.evaluate(() => window.tpAccess._calls.length);
+  await p.ctx.close();
+  expect(r.links.join() === '/start?buy=7d,/start?buy=30d,/start?buy=90d' && !r.tiktok && r.token, `lock: ${JSON.stringify(r)}`);
+  expect(r.renew === '/start?buy' && !r.trialRenew, `renew link: ${JSON.stringify(r)}`);
+  expect(off.links === 0 && off.tiktok, `payments off: ${JSON.stringify(off)}`);
+  expect(p.errors.length === 0, p.errors.join(' | '));
+});
+await check('owner page: Orders section lists orders with email, token, New/Renewal, Paid/Refunded, Test (AC10, AC12)', async () => {
+  const t = Date.now();
+  const p = await openStubbed('/admin', {
+    '/api/admin/list': { ok: true, tokens: [{ code: 'TP-AAAA-BBBB', id: 'abc', plan: '1 month', days: 37, issued_at: t, expires_at: t + 37 * 86400e3, revoked: 0, note: 'Online: a@example.com', devices: 1 }], trials: {} },
+    '/api/admin/orders': { ok: true, orders: [
+      { id: 'o2', created_at: t, paid_at: t, plan_id: '30d', amount: 1990, email: 'a@example.com', status: 'paid', token_code: 'TP-AAAA-BBBB', renewal: 1, test: 0 },
+      { id: 'o1', created_at: t - 1000, paid_at: t - 1000, refunded_at: t, plan_id: '7d', amount: 990, email: 'a@example.com', status: 'refunded', token_code: 'TP-AAAA-BBBB', renewal: 0, test: 1 },
+    ] },
+  });
+  await p.page.waitForSelector('#orders .ord', { timeout: 5000 });
+  const r = await p.page.evaluate(() => [...document.querySelectorAll('#orders .ord')].map(o => o.textContent.replace(/\s+/g, ' ')));
+  const issue = await p.page.evaluate(() => !!document.querySelector('section h2') && [...document.querySelectorAll('h2')].some(h => /Issue a token/.test(h.textContent)));
+  await p.ctx.close();
+  expect(r.length === 2 && /Paid/.test(r[0]) && /Renewal/.test(r[0]) && /S\$19\.90/.test(r[0]) && /a@example\.com/.test(r[0]) && /TP-AAAA-BBBB/.test(r[0]), `order 1: ${r[0]}`);
+  expect(/Refunded/.test(r[1]) && /New/.test(r[1]) && /Test/.test(r[1]), `order 2: ${r[1]}`);
+  expect(issue, 'hand-issuing section missing');
+  expect(p.errors.length === 0, p.errors.join(' | '));
+});
+await check('phone: buy step and /paid fit an iPhone 13, Pay and Start practising reachable (AC13)', async () => {
+  const p = await openStubbed('/start?buy=90d', { '/api/plans': plansAnswer(true), '/api/me': { mode: 'trial', left: 0, email: 'l@example.com' } }, { ...devices['iPhone 13'] });
+  await p.page.waitForTimeout(300);
+  const wide = await p.page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  const pay = p.page.locator('#payBtn'); await pay.scrollIntoViewIfNeeded();
+  const pb = await pay.boundingBox(), vh = p.page.viewportSize().height;
+  await p.page.screenshot({ path: resolve(shots, 'phone-buy.png'), fullPage: true });
+  await p.ctx.close();
+  expect(wide <= 1, `buy step is ${wide}px wider than the screen`);
+  expect(pb && pb.y >= 0 && pb.y + pb.height <= vh, 'Pay button cannot be reached');
+  const q = await openStubbed('/paid', { '/api/checkout/status': { status: 'paid', plan: '3 months', email: 'a.very.long.email.address.for.testing@example.com', expires: Date.now() + 90 * 86400e3, renewal: false, test: true, signedIn: true } }, { ...devices['iPhone 13'] });
+  await q.page.waitForSelector('#done:not([hidden])', { timeout: 5000 });
+  const w2 = await q.page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  const sb = await q.page.locator('#startBtn').boundingBox();
+  await q.page.screenshot({ path: resolve(shots, 'phone-paid.png'), fullPage: true });
+  await q.ctx.close();
+  expect(w2 <= 1, `/paid is ${w2}px wider than the screen`);
+  expect(sb && sb.y >= 0 && sb.y + sb.height <= vh, 'Start practising cannot be reached');
+});
+
 await browser.close();
 const failed = results.filter(r => !r.ok);
 console.log(`\n${results.length - failed.length}/${results.length} checks passed`);
